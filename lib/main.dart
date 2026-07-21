@@ -15,6 +15,7 @@ import 'providers/subscription_provider.dart';
 import 'services/audio_service.dart';
 import 'services/local_storage_service.dart';
 import 'services/notification_service.dart';
+import 'services/subscription_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -47,6 +48,13 @@ void main() async {
     await notificationService.requestPermissions();
   } catch (e) {
     debugPrint('Notification init failed: $e');
+  }
+
+  // Configures RevenueCat. No-ops safely while the API key is a placeholder.
+  try {
+    await SubscriptionService.init();
+  } catch (e) {
+    debugPrint('Subscription init failed: $e');
   }
 
   final storage = LocalStorageService();

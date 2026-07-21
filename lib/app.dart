@@ -12,6 +12,8 @@ import 'providers/settings_provider.dart';
 import 'providers/stats_provider.dart';
 import 'providers/auth_provider.dart';
 import 'providers/sync_provider.dart';
+import 'providers/subscription_provider.dart';
+import 'utils/paywall_helper.dart';
 import 'config/theme.dart';
 
 class App extends StatefulWidget {
@@ -39,16 +41,43 @@ class _AppState extends State<App> {
     _checkOnboarding();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _wireProviders();
+      _maybeShowUpgradeModal();
     });
   }
 
   Future<void> _checkOnboarding() async {
     final prefs = await SharedPreferences.getInstance();
     final completed = prefs.getBool('onboarding_complete') ?? false;
+    // Stamp the first launch so the 7-day upgrade prompt has a reference point.
+    if (!prefs.containsKey('first_launch_at')) {
+      await prefs.setString(
+          'first_launch_at', DateTime.now().toIso8601String());
+    }
     setState(() {
       _showOnboarding = !completed;
       _loaded = true;
     });
+  }
+
+  /// One-time nudge to upgrade, shown once the user has had the app for a
+  /// week. Never shown to premium users, during onboarding, or twice.
+  Future<void> _maybeShowUpgradeModal() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool('upgrade_modal_shown') ?? false) return;
+
+    final firstLaunchStr = prefs.getString('first_launch_at');
+    if (firstLaunchStr == null) return;
+    final firstLaunch = DateTime.tryParse(firstLaunchStr);
+    if (firstLaunch == null) return;
+    if (DateTime.now().difference(firstLaunch).inDays < 7) return;
+
+    if (!mounted || _showOnboarding) return;
+    final sub = context.read<SubscriptionProvider>();
+    if (sub.isPremium) return;
+
+    await prefs.setBool('upgrade_modal_shown', true);
+    if (!mounted) return;
+    PaywallHelper.showPaywallIfNeeded(context);
   }
 
   void _wireProviders() {
@@ -58,6 +87,7 @@ class _AppState extends State<App> {
     final statsProvider = context.read<StatsProvider>();
     final authProvider = context.read<AuthProvider>();
     final syncProvider = context.read<SyncProvider>();
+    final subscriptionProvider = context.read<SubscriptionProvider>();
 
     timerProvider.updateDurations(
       workDuration: settingsProvider.workDuration,
@@ -80,26 +110,44 @@ class _AppState extends State<App> {
       statsProvider.addSession(session);
     };
 
-    // Cloud sync: push local changes up as they happen.
-    // TODO(phase6): gate cloud sync behind premium subscription.
+    // Cloud sync is a premium feature: only push when the user is both
+    // signed in (FirestoreService needs a uid) and subscribed.
+    bool canSync() =>
+        authProvider.isSignedIn && subscriptionProvider.isPremium;
+
     taskProvider.onTasksChanged = () {
-      syncProvider.pushAllTasks(taskProvider.tasks);
+      if (canSync()) syncProvider.pushAllTasks(taskProvider.tasks);
     };
     statsProvider.onSessionAdded = (session) {
-      syncProvider.pushSession(session);
+      if (canSync()) syncProvider.pushSession(session);
     };
 
-    // On sign-in, merge cloud <-> local data both ways.
-    var wasSignedIn = authProvider.isSignedIn;
-    if (wasSignedIn) {
+    // Run a full merge whenever the user becomes eligible — either by signing
+    // in while premium, or by upgrading to premium while already signed in.
+    var wasEligible = canSync();
+    if (wasEligible) {
       syncProvider.syncOnLogin(taskProvider, statsProvider);
     }
-    authProvider.addListener(() {
-      if (authProvider.isSignedIn && !wasSignedIn) {
+    void maybeSyncOnEligibility() {
+      final eligible = canSync();
+      if (eligible && !wasEligible) {
         syncProvider.syncOnLogin(taskProvider, statsProvider);
       }
-      wasSignedIn = authProvider.isSignedIn;
+      wasEligible = eligible;
+    }
+
+    authProvider.addListener(() {
+      // Keep RevenueCat's user identity in step with Firebase auth so
+      // entitlements follow the account across devices.
+      final user = authProvider.user;
+      if (user != null) {
+        subscriptionProvider.loginUser(user.uid);
+      } else {
+        subscriptionProvider.logoutUser();
+      }
+      maybeSyncOnEligibility();
     });
+    subscriptionProvider.addListener(maybeSyncOnEligibility);
 
     settingsProvider.addListener(() {
       timerProvider.updateDurations(

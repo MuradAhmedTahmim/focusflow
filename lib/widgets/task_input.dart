@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../config/constants.dart';
 import '../config/theme.dart';
-import '../providers/task_provider.dart';
+import '../providers/settings_provider.dart';
+import '../utils/paywall_helper.dart';
 
 class TaskInput extends StatefulWidget {
   final Function(String, {String category}) onSubmit;
@@ -32,8 +34,8 @@ class _TaskInputState extends State<TaskInput> {
 
   @override
   Widget build(BuildContext context) {
-    final categories = context.read<TaskProvider>().categories;
-    final allCategories = {'General', ...categories}.toList()..sort();
+    final settings = context.watch<SettingsProvider>();
+    final allCategories = {'General', ...settings.categories}.toList()..sort();
 
     return Padding(
       padding: EdgeInsets.only(
@@ -75,22 +77,30 @@ class _TaskInputState extends State<TaskInput> {
             height: 36,
             child: ListView(
               scrollDirection: Axis.horizontal,
-              children: allCategories.map((cat) {
-                final isSelected = cat == _selectedCategory;
-                return Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(
-                    label: Text(cat, style: TextStyle(fontSize: 13)),
-                    selected: isSelected,
-                    selectedColor: AppTheme.primaryColor.withValues(alpha: 0.15),
-                    labelStyle: TextStyle(
-                      color: isSelected ? AppTheme.primaryColor : Colors.grey.shade700,
-                      fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+              children: [
+                ...allCategories.map((cat) {
+                  final isSelected = cat == _selectedCategory;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text(cat, style: TextStyle(fontSize: 13)),
+                      selected: isSelected,
+                      selectedColor:
+                          AppTheme.primaryColor.withValues(alpha: 0.15),
+                      labelStyle: TextStyle(
+                        color: isSelected
+                            ? AppTheme.primaryColor
+                            : Colors.grey.shade700,
+                        fontWeight:
+                            isSelected ? FontWeight.w600 : FontWeight.w400,
+                      ),
+                      onSelected: (_) =>
+                          setState(() => _selectedCategory = cat),
                     ),
-                    onSelected: (_) => setState(() => _selectedCategory = cat),
-                  ),
-                );
-              }).toList(),
+                  );
+                }),
+                _buildAddCategoryChip(context, settings),
+              ],
             ),
           ),
           const SizedBox(height: 16),
@@ -112,5 +122,58 @@ class _TaskInputState extends State<TaskInput> {
         ],
       ),
     );
+  }
+
+  Widget _buildAddCategoryChip(
+      BuildContext context, SettingsProvider settings) {
+    return ActionChip(
+      avatar: const Icon(Icons.add, size: 16),
+      label: const Text('New', style: TextStyle(fontSize: 13)),
+      onPressed: () => _onAddCategory(context, settings),
+    );
+  }
+
+  void _onAddCategory(BuildContext context, SettingsProvider settings) {
+    final isPremium = PaywallHelper.isPremium(context);
+    // Free tier is capped; 'General' is always free and not counted.
+    final customCount = settings.categories.where((c) => c != 'General').length;
+    if (!isPremium && customCount >= AppConstants.freeCategoryLimit) {
+      PaywallHelper.showPaywallIfNeeded(context);
+      return;
+    }
+    _showNewCategoryDialog(context, settings);
+  }
+
+  void _showNewCategoryDialog(
+      BuildContext context, SettingsProvider settings) {
+    final controller = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('New Category'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          textCapitalization: TextCapitalization.words,
+          decoration: const InputDecoration(hintText: 'Category name'),
+          onSubmitted: (_) => Navigator.pop(ctx, controller.text.trim()),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+            child: const Text('Add'),
+          ),
+        ],
+      ),
+    ).then((name) {
+      if (name is String && name.isNotEmpty) {
+        settings.addCategory(name);
+        setState(() => _selectedCategory = name);
+      }
+    });
   }
 }

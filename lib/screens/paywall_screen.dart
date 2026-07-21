@@ -152,7 +152,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
 
   Widget _buildPackages(SubscriptionProvider sub, double screenWidth) {
     if (sub.packages.isEmpty) {
-      return _buildFallbackPackages(screenWidth);
+      return _buildFallbackPackages(context, sub, screenWidth);
     }
 
     return Column(
@@ -170,7 +170,21 @@ class _PaywallScreenState extends State<PaywallScreen> {
     );
   }
 
-  Widget _buildFallbackPackages(double screenWidth) {
+  Widget _buildFallbackPackages(
+      BuildContext context, SubscriptionProvider sub, double screenWidth) {
+    // Shown when RevenueCat offerings couldn't load — either the SDK isn't
+    // configured yet (placeholder key) or the store is unreachable. Tapping a
+    // card explains why purchasing isn't available rather than doing nothing.
+    void unavailable() {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(sub.purchasesAvailable
+              ? 'Subscriptions are temporarily unavailable. Please try again later.'
+              : 'In-app purchases aren\'t set up yet. Check back soon!'),
+        ),
+      );
+    }
+
     return Column(
       children: [
         _buildPackageCard(
@@ -178,7 +192,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
           price: '\$2.99/week',
           period: 'Cancel anytime',
           screenWidth: screenWidth,
-          onTap: () {},
+          onTap: unavailable,
           isRecommended: false,
         ),
         SizedBox(height: screenWidth * 0.03),
@@ -187,7 +201,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
           price: '\$7.99/month',
           period: 'Best value — save 33%',
           screenWidth: screenWidth,
-          onTap: () {},
+          onTap: unavailable,
           isRecommended: true,
         ),
       ],
@@ -332,12 +346,23 @@ class _PaywallScreenState extends State<PaywallScreen> {
   }
 
   Future<void> _handlePurchase(SubscriptionProvider sub, Package package) async {
-    final success = await sub.purchase(package);
-    if (success && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Welcome to FocusFlow Pro!')),
-      );
-      Navigator.pop(context);
+    final result = await sub.purchase(package);
+    if (!mounted) return;
+    switch (result) {
+      case PurchaseResult.success:
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Welcome to FocusFlow Pro!')),
+        );
+        Navigator.pop(context);
+      case PurchaseResult.cancelled:
+        // User backed out — no message needed.
+        break;
+      case PurchaseResult.error:
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(sub.error ?? 'Purchase failed. Please try again.'),
+          ),
+        );
     }
   }
 }

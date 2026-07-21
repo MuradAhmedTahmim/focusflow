@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/settings_provider.dart';
+import '../providers/subscription_provider.dart';
 import '../services/audio_service.dart';
 import '../config/theme.dart';
 import 'login_screen.dart';
+import 'paywall_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -29,6 +31,8 @@ class SettingsScreen extends StatelessWidget {
             ),
             children: [
               _buildAccountSection(context, auth, screenWidth),
+              SizedBox(height: screenWidth * 0.06),
+              _buildPremiumSection(context, screenWidth),
               SizedBox(height: screenWidth * 0.06),
               _buildTimerSection(context, settings, screenWidth),
               SizedBox(height: screenWidth * 0.06),
@@ -125,6 +129,106 @@ class SettingsScreen extends StatelessWidget {
           );
         },
       ),
+    );
+  }
+
+  Widget _buildPremiumSection(BuildContext context, double screenWidth) {
+    return Consumer<SubscriptionProvider>(
+      builder: (context, sub, child) {
+        if (sub.isPremium) {
+          return _buildCard(
+            context: context,
+            screenWidth: screenWidth,
+            child: Row(
+              children: [
+                Icon(Icons.workspace_premium,
+                    color: Colors.amber.shade700, size: screenWidth * 0.07),
+                SizedBox(width: screenWidth * 0.04),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'FocusFlow Pro',
+                        style: TextStyle(
+                          fontSize: screenWidth * 0.04,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'All premium features unlocked',
+                        style: TextStyle(
+                          fontSize: screenWidth * 0.032,
+                          color: Colors.grey.shade600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(Icons.check_circle,
+                    color: Colors.green, size: screenWidth * 0.06),
+              ],
+            ),
+          );
+        }
+
+        return GestureDetector(
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const PaywallScreen()),
+            );
+          },
+          child: Container(
+            width: double.infinity,
+            padding: EdgeInsets.all(screenWidth * 0.045),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  AppTheme.primaryColor,
+                  AppTheme.primaryColor.withValues(alpha: 0.75),
+                ],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.workspace_premium,
+                    color: Colors.white, size: screenWidth * 0.08),
+                SizedBox(width: screenWidth * 0.04),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Upgrade to Pro',
+                        style: TextStyle(
+                          fontSize: screenWidth * 0.045,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Cloud sync, unlimited categories & more',
+                        style: TextStyle(
+                          fontSize: screenWidth * 0.032,
+                          color: Colors.white.withValues(alpha: 0.9),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(Icons.chevron_right,
+                    color: Colors.white, size: screenWidth * 0.06),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
