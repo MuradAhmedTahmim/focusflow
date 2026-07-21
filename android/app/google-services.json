@@ -1,0 +1,48 @@
+{
+    "project_info": {
+        "project_number": "1083792167536",
+        "project_id": "focusflow-c7c0c",
+        "storage_bucket": "focusflow-c7c0c.firebasestorage.app"
+    },
+    "client": [{
+        "client_info": {
+            "mobilesdk_app_id": "1:1083792167536:android:53fab3096dddf0d7305ab5",
+            "android_client_info": {
+                "package_name": "com.focusflow.focusflow"
+            }
+        },
+        "oauth_client": [{
+                "client_id": "1083792167536-ckfqm8b5tnmjnd32ps51k58tfqtkkqtb.apps.googleusercontent.com",
+                "client_type": 1,
+                "android_info": {
+                    "package_name": "com.focusflow.focusflow",
+                    "certificate_hash": "a98555bea2ce2b47f37c29ead03f2539e5197091"
+                }
+            },
+            {
+                "client_id": "1083792167536-no8rrq2m0ju2mmnr1qn8me5lq5hh35qk.apps.googleusercontent.com",
+                "client_type": 3
+            }
+        ],
+        "api_key": [{
+            "current_key": "AIzaSyA8RvWs_Tsr1dmy382Cxjr9ZDP4vBfJ4w0"
+        }],
+        "services": {
+            "appinvite_service": {
+                "other_platform_oauth_client": [{
+                        "client_id": "1083792167536-no8rrq2m0ju2mmnr1qn8me5lq5hh35qk.apps.googleusercontent.com",
+                        "client_type": 3
+                    },
+                    {
+                        "client_id": "1083792167536-qrap6qrv4r8cn3q2g5t13tvvig6aei2f.apps.googleusercontent.com",
+                        "client_type": 2,
+                        "ios_info": {
+                            "bundle_id": "com.focusflow.focusflow"
+                        }
+                    }
+                ]
+            }
+        }
+    }],
+    "configuration_version": "1"
+}

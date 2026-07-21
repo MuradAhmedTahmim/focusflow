@@ -1,0 +1,210 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../providers/task_provider.dart';
+import '../providers/timer_provider.dart';
+import '../widgets/task_tile.dart';
+import '../widgets/task_input.dart';
+import '../config/theme.dart';
+
+class TasksScreen extends StatefulWidget {
+  const TasksScreen({super.key});
+
+  @override
+  State<TasksScreen> createState() => _TasksScreenState();
+}
+
+class _TasksScreenState extends State<TasksScreen> {
+  String? _selectedCategory;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text(
+          'Tasks',
+          style: TextStyle(fontWeight: FontWeight.w600),
+        ),
+      ),
+      body: Consumer<TaskProvider>(
+        builder: (context, taskProvider, child) {
+          final categories = taskProvider.categories;
+          var pendingTasks =
+              taskProvider.tasks.where((t) => !t.isCompleted).toList();
+          var completedTasks =
+              taskProvider.tasks.where((t) => t.isCompleted).toList();
+
+          if (_selectedCategory != null) {
+            pendingTasks = pendingTasks
+                .where((t) => t.category == _selectedCategory)
+                .toList();
+            completedTasks = completedTasks
+                .where((t) => t.category == _selectedCategory)
+                .toList();
+          }
+
+          if (taskProvider.tasks.isEmpty) {
+            return Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.task_alt, size: 64, color: Colors.grey.shade300),
+                  const SizedBox(height: 16),
+                  Text(
+                    'No tasks yet',
+                    style: TextStyle(
+                      fontSize: 18,
+                      color: Colors.grey.shade500,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Tap + to add your first task',
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: Colors.grey.shade400,
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }
+
+          return Column(
+            children: [
+              if (categories.length > 1) _buildCategoryFilter(categories),
+              Expanded(
+                child: ListView(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  children: [
+                    if (pendingTasks.isNotEmpty) ...[
+                      _buildSectionHeader('To Do', pendingTasks.length),
+                      const SizedBox(height: 8),
+                      ...pendingTasks.map((task) => TaskTile(
+                            task: task,
+                            isActiveTask: task.id ==
+                                context.read<TimerProvider>().activeTaskId,
+                            onToggle: () => taskProvider.toggleTask(task.id),
+                            onDelete: () => taskProvider.deleteTask(task.id),
+                            onSetActive: () {
+                              context
+                                  .read<TimerProvider>()
+                                  .setActiveTask(task.id);
+                            },
+                          )),
+                    ],
+                    if (completedTasks.isNotEmpty) ...[
+                      const SizedBox(height: 24),
+                      _buildSectionHeader('Completed', completedTasks.length),
+                      const SizedBox(height: 8),
+                      ...completedTasks.map((task) => TaskTile(
+                            task: task,
+                            isActiveTask: false,
+                            onToggle: () => taskProvider.toggleTask(task.id),
+                            onDelete: () => taskProvider.deleteTask(task.id),
+                            onSetActive: null,
+                          )),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: () => _showAddTask(context),
+        backgroundColor: AppTheme.primaryColor,
+        child: const Icon(Icons.add, color: Colors.white),
+      ),
+    );
+  }
+
+  Widget _buildCategoryFilter(List<String> categories) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Row(
+        children: [
+          _buildFilterChip('All', _selectedCategory == null, () {
+            setState(() => _selectedCategory = null);
+          }),
+          ...categories.map((cat) => Padding(
+                padding: const EdgeInsets.only(left: 8),
+                child: _buildFilterChip(cat, _selectedCategory == cat, () {
+                  setState(() => _selectedCategory = cat);
+                }),
+              )),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFilterChip(String label, bool isSelected, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? AppTheme.primaryColor
+              : AppTheme.primaryColor.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: isSelected ? Colors.white : AppTheme.primaryColor,
+            fontWeight: FontWeight.w500,
+            fontSize: 13,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSectionHeader(String title, int count) {
+    return Row(
+      children: [
+        Text(
+          title,
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+          decoration: BoxDecoration(
+            color: Colors.grey.shade200,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Text(
+            '$count',
+            style: TextStyle(
+              fontSize: 12,
+              color: Colors.grey.shade600,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  void _showAddTask(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) => TaskInput(
+        onSubmit: (title, {String? category}) {
+          context.read<TaskProvider>().addTask(title, category: category ?? 'General');
+        },
+      ),
+    );
+  }
+}
