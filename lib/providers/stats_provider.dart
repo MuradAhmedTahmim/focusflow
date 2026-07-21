@@ -7,6 +7,10 @@ class StatsProvider extends ChangeNotifier {
   final LocalStorageService _storage;
   List<PomodoroSession> _sessions = [];
 
+  // Invoked after a new session is recorded so a listener (e.g. SyncProvider)
+  // can push it to the cloud.
+  void Function(PomodoroSession)? onSessionAdded;
+
   StatsProvider(this._storage) {
     loadSessions();
   }
@@ -23,6 +27,7 @@ class StatsProvider extends ChangeNotifier {
     await _storage.saveSession(session);
     _sessions.insert(0, session);
     notifyListeners();
+    onSessionAdded?.call(session);
   }
 
   int get totalSessions => _sessions.where((s) => s.type == SessionType.work).length;

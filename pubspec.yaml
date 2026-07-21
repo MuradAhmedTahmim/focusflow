@@ -36,5 +36,6 @@ dev_dependencies:
 flutter:
   uses-material-design: true
 
-  assets:
-    - assets/sounds/
+  # Ambient sounds currently stream from remote URLs (see AudioService).
+  # To bundle real audio locally, add files under assets/sounds/ and
+  # re-declare an assets: section here.

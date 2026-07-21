@@ -24,6 +24,9 @@ class TimerProvider extends ChangeNotifier {
   int _shortBreakDuration = AppConstants.shortBreakDuration;
   int _longBreakDuration = AppConstants.longBreakDuration;
 
+  bool _autoStartBreaks = false;
+  bool _autoStartWork = false;
+
   final NotificationService _notificationService = NotificationService();
 
   TimerState get state => _state;
@@ -82,6 +85,11 @@ class TimerProvider extends ChangeNotifier {
   void setActiveTask(String? taskId) {
     _activeTaskId = taskId;
     notifyListeners();
+  }
+
+  void setAutoStart({required bool breaks, required bool work}) {
+    _autoStartBreaks = breaks;
+    _autoStartWork = work;
   }
 
   void setSessionType(SessionType type) {
@@ -173,6 +181,13 @@ class TimerProvider extends ChangeNotifier {
     _startTime = null;
     _moveToNextSession();
     notifyListeners();
+
+    // Auto-start the next session if enabled for its type. Only fires on
+    // natural completion — manual reset()/pause() never reach here.
+    final nextIsWork = _sessionType == SessionType.work;
+    if ((nextIsWork && _autoStartWork) || (!nextIsWork && _autoStartBreaks)) {
+      start();
+    }
   }
 
   void _moveToNextSession() {

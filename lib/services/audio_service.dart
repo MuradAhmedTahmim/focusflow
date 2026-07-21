@@ -3,7 +3,7 @@ import 'package:flutter/foundation.dart';
 
 enum AmbientSound { none, rain, forest, whiteNoise }
 
-class AudioService {
+class AudioService extends ChangeNotifier {
   static final AudioService _instance = AudioService._();
   factory AudioService() => _instance;
   AudioService._();
@@ -55,23 +55,27 @@ class AudioService {
       debugPrint('AudioService error: $e');
       _isPlaying = false;
     }
+    notifyListeners();
   }
 
   Future<void> stop() async {
     await _player.stop();
     _currentSound = AmbientSound.none;
     _isPlaying = false;
+    notifyListeners();
   }
 
   Future<void> pause() async {
     await _player.pause();
     _isPlaying = false;
+    notifyListeners();
   }
 
   Future<void> resume() async {
     if (_currentSound != AmbientSound.none) {
       await _player.play();
       _isPlaying = true;
+      notifyListeners();
     }
   }
 
@@ -79,7 +83,9 @@ class AudioService {
     await _player.setVolume(volume.clamp(0.0, 1.0));
   }
 
+  @override
   void dispose() {
     _player.dispose();
+    super.dispose();
   }
 }

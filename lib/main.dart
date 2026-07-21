@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 
 import 'app.dart';
 import 'firebase_options.dart';
@@ -9,22 +10,44 @@ import 'providers/task_provider.dart';
 import 'providers/auth_provider.dart';
 import 'providers/settings_provider.dart';
 import 'providers/stats_provider.dart';
+import 'providers/sync_provider.dart';
 import 'providers/subscription_provider.dart';
+import 'services/audio_service.dart';
 import 'services/local_storage_service.dart';
 import 'services/notification_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
+  var firebaseReady = false;
+  try {
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+    firebaseReady = true;
+  } catch (e) {
+    debugPrint('Firebase init failed (continuing offline): $e');
+  }
 
-  await LocalStorageService.init();
+  // Route uncaught Flutter errors to Crashlytics once Firebase is up.
+  if (firebaseReady) {
+    FlutterError.onError =
+        FirebaseCrashlytics.instance.recordFlutterFatalError;
+  }
 
-  final notificationService = NotificationService();
-  await notificationService.init();
-  await notificationService.requestPermissions();
+  try {
+    await LocalStorageService.init();
+  } catch (e) {
+    debugPrint('Local storage init failed: $e');
+  }
+
+  try {
+    final notificationService = NotificationService();
+    await notificationService.init();
+    await notificationService.requestPermissions();
+  } catch (e) {
+    debugPrint('Notification init failed: $e');
+  }
 
   final storage = LocalStorageService();
 
@@ -36,7 +59,9 @@ void main() async {
         ChangeNotifierProvider(create: (_) => TimerProvider()),
         ChangeNotifierProvider(create: (_) => TaskProvider(storage)),
         ChangeNotifierProvider(create: (_) => AuthProvider()),
+        ChangeNotifierProvider(create: (_) => SyncProvider(storage)),
         ChangeNotifierProvider(create: (_) => SubscriptionProvider()),
+        ChangeNotifierProvider.value(value: AudioService()),
       ],
       child: const App(),
     ),

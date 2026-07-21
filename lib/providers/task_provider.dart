@@ -7,6 +7,10 @@ class TaskProvider extends ChangeNotifier {
   List<Task> _tasks = [];
   String _selectedCategory = 'All';
 
+  // Invoked after any task mutation so a listener (e.g. SyncProvider) can
+  // push the current task set to the cloud.
+  VoidCallback? onTasksChanged;
+
   TaskProvider(this._storage) {
     _loadTasks();
   }
@@ -39,6 +43,9 @@ class TaskProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Reloads tasks from local storage (e.g. after a cloud-sync merge).
+  void reload() => _loadTasks();
+
   Future<void> addTask(String title, {String category = 'General'}) async {
     final task = Task(
       id: DateTime.now().millisecondsSinceEpoch.toString(),
@@ -48,6 +55,7 @@ class TaskProvider extends ChangeNotifier {
     _tasks.insert(0, task);
     await _storage.saveTask(task);
     notifyListeners();
+    onTasksChanged?.call();
   }
 
   Future<void> toggleTask(String id) async {
@@ -56,12 +64,14 @@ class TaskProvider extends ChangeNotifier {
     task.completedAt = task.isCompleted ? DateTime.now() : null;
     await _storage.saveTask(task);
     notifyListeners();
+    onTasksChanged?.call();
   }
 
   Future<void> deleteTask(String id) async {
     _tasks.removeWhere((t) => t.id == id);
     await _storage.deleteTask(id);
     notifyListeners();
+    onTasksChanged?.call();
   }
 
   Future<void> incrementPomodoro(String taskId) async {
@@ -69,6 +79,7 @@ class TaskProvider extends ChangeNotifier {
     task.pomodorosCompleted++;
     await _storage.saveTask(task);
     notifyListeners();
+    onTasksChanged?.call();
   }
 
   Future<void> updateTaskTitle(String id, String newTitle) async {
@@ -76,5 +87,6 @@ class TaskProvider extends ChangeNotifier {
     task.title = newTitle;
     await _storage.saveTask(task);
     notifyListeners();
+    onTasksChanged?.call();
   }
 }

@@ -312,7 +312,6 @@ class SettingsScreen extends StatelessWidget {
 
   Widget _buildSoundSection(BuildContext context, double screenWidth) {
     final theme = Theme.of(context);
-    final audioService = AudioService();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -327,34 +326,37 @@ class SettingsScreen extends StatelessWidget {
             ),
           ),
         ),
-        _buildCard(
-          context: context,
-          screenWidth: screenWidth,
-          child: Column(
-            children: AmbientSound.values.map((sound) {
-              final isSelected = audioService.currentSound == sound;
-              return ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: Icon(
-                  sound == AmbientSound.none
-                      ? Icons.volume_off
-                      : Icons.music_note,
-                  color: isSelected ? AppTheme.primaryColor : null,
-                ),
-                title: Text(
-                  AudioService.getSoundName(sound),
-                  style: TextStyle(
-                    fontSize: screenWidth * 0.038,
-                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+        Consumer<AudioService>(
+          builder: (context, audioService, child) => _buildCard(
+            context: context,
+            screenWidth: screenWidth,
+            child: Column(
+              children: AmbientSound.values.map((sound) {
+                final isSelected = audioService.currentSound == sound;
+                return ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(
+                    sound == AmbientSound.none
+                        ? Icons.volume_off
+                        : Icons.music_note,
                     color: isSelected ? AppTheme.primaryColor : null,
                   ),
-                ),
-                trailing: isSelected
-                    ? const Icon(Icons.check, color: AppTheme.primaryColor)
-                    : null,
-                onTap: () => audioService.play(sound),
-              );
-            }).toList(),
+                  title: Text(
+                    AudioService.getSoundName(sound),
+                    style: TextStyle(
+                      fontSize: screenWidth * 0.038,
+                      fontWeight:
+                          isSelected ? FontWeight.w600 : FontWeight.normal,
+                      color: isSelected ? AppTheme.primaryColor : null,
+                    ),
+                  ),
+                  trailing: isSelected
+                      ? const Icon(Icons.check, color: AppTheme.primaryColor)
+                      : null,
+                  onTap: () => audioService.play(sound),
+                );
+              }).toList(),
+            ),
           ),
         ),
       ],

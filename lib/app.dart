@@ -10,6 +10,8 @@ import 'providers/timer_provider.dart';
 import 'providers/task_provider.dart';
 import 'providers/settings_provider.dart';
 import 'providers/stats_provider.dart';
+import 'providers/auth_provider.dart';
+import 'providers/sync_provider.dart';
 import 'config/theme.dart';
 
 class App extends StatefulWidget {
@@ -54,11 +56,17 @@ class _AppState extends State<App> {
     final taskProvider = context.read<TaskProvider>();
     final settingsProvider = context.read<SettingsProvider>();
     final statsProvider = context.read<StatsProvider>();
+    final authProvider = context.read<AuthProvider>();
+    final syncProvider = context.read<SyncProvider>();
 
     timerProvider.updateDurations(
       workDuration: settingsProvider.workDuration,
       shortBreakDuration: settingsProvider.shortBreakDuration,
       longBreakDuration: settingsProvider.longBreakDuration,
+    );
+    timerProvider.setAutoStart(
+      breaks: settingsProvider.autoStartBreaks,
+      work: settingsProvider.autoStartWork,
     );
 
     timerProvider.onWorkSessionComplete = () {
@@ -72,11 +80,36 @@ class _AppState extends State<App> {
       statsProvider.addSession(session);
     };
 
+    // Cloud sync: push local changes up as they happen.
+    // TODO(phase6): gate cloud sync behind premium subscription.
+    taskProvider.onTasksChanged = () {
+      syncProvider.pushAllTasks(taskProvider.tasks);
+    };
+    statsProvider.onSessionAdded = (session) {
+      syncProvider.pushSession(session);
+    };
+
+    // On sign-in, merge cloud <-> local data both ways.
+    var wasSignedIn = authProvider.isSignedIn;
+    if (wasSignedIn) {
+      syncProvider.syncOnLogin(taskProvider, statsProvider);
+    }
+    authProvider.addListener(() {
+      if (authProvider.isSignedIn && !wasSignedIn) {
+        syncProvider.syncOnLogin(taskProvider, statsProvider);
+      }
+      wasSignedIn = authProvider.isSignedIn;
+    });
+
     settingsProvider.addListener(() {
       timerProvider.updateDurations(
         workDuration: settingsProvider.workDuration,
         shortBreakDuration: settingsProvider.shortBreakDuration,
         longBreakDuration: settingsProvider.longBreakDuration,
+      );
+      timerProvider.setAutoStart(
+        breaks: settingsProvider.autoStartBreaks,
+        work: settingsProvider.autoStartWork,
       );
     });
   }
