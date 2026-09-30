@@ -42,7 +42,7 @@ class SubscriptionProvider extends ChangeNotifier {
     try {
       _packages = await SubscriptionService.getPackages();
     } catch (e) {
-      _error = e.toString();
+      _error = SubscriptionService.friendlyError(e);
       debugPrint('SubscriptionProvider.loadPackages error: $e');
     }
 
@@ -58,13 +58,24 @@ class SubscriptionProvider extends ChangeNotifier {
     PurchaseResult result;
     try {
       final success = await SubscriptionService.purchase(package);
-      if (success) _isPremium = true;
-      result = success ? PurchaseResult.success : PurchaseResult.error;
+      if (success) {
+        _isPremium = true;
+        result = PurchaseResult.success;
+      } else {
+        // The store reported success but no entitlement is active. This almost
+        // always means the product isn't attached to an entitlement in the
+        // RevenueCat dashboard — surface a clean message and log a dev hint.
+        _error = "Purchase didn't complete. Please try again.";
+        debugPrint('SubscriptionProvider.purchase: purchase succeeded but no '
+            'active entitlement was granted. Check that the product is attached '
+            'to an entitlement in the RevenueCat dashboard.');
+        result = PurchaseResult.error;
+      }
     } catch (e) {
       if (SubscriptionService.wasCancelled(e)) {
         result = PurchaseResult.cancelled;
       } else {
-        _error = e.toString();
+        _error = SubscriptionService.friendlyError(e);
         debugPrint('SubscriptionProvider.purchase error: $e');
         result = PurchaseResult.error;
       }
@@ -85,7 +96,7 @@ class SubscriptionProvider extends ChangeNotifier {
       success = await SubscriptionService.restore();
       if (success) _isPremium = true;
     } catch (e) {
-      _error = e.toString();
+      _error = SubscriptionService.friendlyError(e);
       debugPrint('SubscriptionProvider.restore error: $e');
     }
 

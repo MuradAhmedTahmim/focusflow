@@ -1,4 +1,5 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import '../config/theme.dart';
 import '../models/user_settings.dart';
 import '../services/local_storage_service.dart';
 
@@ -6,6 +7,7 @@ class SettingsProvider extends ChangeNotifier {
   final LocalStorageService _storage;
   UserSettings _settings = const UserSettings();
   List<String> _categories = ['General'];
+  String _accentName = AppTheme.accentColors.keys.first;
 
   SettingsProvider(this._storage) {
     _loadSettings();
@@ -20,6 +22,12 @@ class SettingsProvider extends ChangeNotifier {
   bool get autoStartWork => _settings.autoStartWork;
   List<String> get categories => _categories;
 
+  /// The chosen accent theme name (a key of [AppTheme.accentColors]). Only
+  /// applied while the user is premium — see App.build.
+  String get accentName => _accentName;
+  Color get accentColor =>
+      AppTheme.accentColors[_accentName] ?? AppTheme.primaryColor;
+
   void _loadSettings() {
     _settings = UserSettings(
       workDuration: _storage.getSetting('workDuration', defaultValue: 25 * 60) as int,
@@ -33,6 +41,17 @@ class SettingsProvider extends ChangeNotifier {
     if (savedCategories != null && savedCategories.isNotEmpty) {
       _categories = savedCategories.cast<String>();
     }
+    final savedAccent = _storage.getSetting('accentName') as String?;
+    if (savedAccent != null && AppTheme.accentColors.containsKey(savedAccent)) {
+      _accentName = savedAccent;
+    }
+    notifyListeners();
+  }
+
+  Future<void> setAccent(String name) async {
+    if (!AppTheme.accentColors.containsKey(name)) return;
+    _accentName = name;
+    await _storage.saveSetting('accentName', name);
     notifyListeners();
   }
 

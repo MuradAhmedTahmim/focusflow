@@ -92,4 +92,29 @@ class SubscriptionService {
     return PurchasesErrorHelper.getErrorCode(error) ==
         PurchasesErrorCode.purchaseCancelledError;
   }
+
+  /// Maps a thrown store error to a short, user-facing message. Never returns
+  /// the raw exception text (which leaks internals like "PlatformException(5,
+  /// ...)"). Falls back to a generic message for anything unrecognised.
+  static String friendlyError(Object error) {
+    if (error is! PlatformException) {
+      return 'Purchase failed. Please try again.';
+    }
+    switch (PurchasesErrorHelper.getErrorCode(error)) {
+      case PurchasesErrorCode.productNotAvailableForPurchaseError:
+        return "This item isn't available right now. Please try again later.";
+      case PurchasesErrorCode.networkError:
+        return 'Network problem. Check your connection and try again.';
+      case PurchasesErrorCode.storeProblemError:
+        return 'The store had a problem. Please try again.';
+      case PurchasesErrorCode.purchaseNotAllowedError:
+        return "Purchases aren't allowed on this device or account.";
+      case PurchasesErrorCode.paymentPendingError:
+        return 'Your payment is pending. It will unlock once approved.';
+      case PurchasesErrorCode.purchaseInvalidError:
+        return 'That payment could not be processed. Please try another method.';
+      default:
+        return 'Purchase failed. Please try again.';
+    }
+  }
 }

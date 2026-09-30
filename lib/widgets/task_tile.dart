@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import '../models/task.dart';
-import '../config/theme.dart';
 
 class TaskTile extends StatelessWidget {
   final Task task;
@@ -40,11 +39,11 @@ class TaskTile extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
           color: isActiveTask
-              ? AppTheme.primaryColor.withValues(alpha: 0.05)
+              ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.05)
               : Theme.of(context).cardColor,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: isActiveTask ? AppTheme.primaryColor.withValues(alpha: 0.3) : Colors.grey.shade200,
+            color: isActiveTask ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.3) : Colors.grey.shade200,
           ),
         ),
         child: Row(
@@ -56,9 +55,9 @@ class TaskTile extends StatelessWidget {
                 height: 24,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: task.isCompleted ? AppTheme.primaryColor : Colors.transparent,
+                  color: task.isCompleted ? Theme.of(context).colorScheme.primary : Colors.transparent,
                   border: Border.all(
-                    color: task.isCompleted ? AppTheme.primaryColor : Colors.grey.shade400,
+                    color: task.isCompleted ? Theme.of(context).colorScheme.primary : Colors.grey.shade400,
                     width: 2,
                   ),
                 ),
@@ -84,20 +83,20 @@ class TaskTile extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: AppTheme.primaryColor.withValues(alpha: 0.1),
+                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.timer_outlined, size: 14, color: AppTheme.primaryColor),
+                    Icon(Icons.timer_outlined, size: 14, color: Theme.of(context).colorScheme.primary),
                     const SizedBox(width: 4),
                     Text(
                       '${task.pomodorosCompleted}',
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: AppTheme.primaryColor,
+                        color: Theme.of(context).colorScheme.primary,
                       ),
                     ),
                   ],

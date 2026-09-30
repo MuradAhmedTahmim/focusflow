@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:purchases_flutter/purchases_flutter.dart';
 import '../providers/subscription_provider.dart';
-import '../config/theme.dart';
 
 class PaywallScreen extends StatefulWidget {
   const PaywallScreen({super.key});
@@ -76,7 +75,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
             height: screenWidth * 0.2,
             decoration: BoxDecoration(
               gradient: LinearGradient(
-                colors: [AppTheme.primaryColor, AppTheme.primaryColor.withValues(alpha: 0.7)],
+                colors: [Theme.of(context).colorScheme.primary, Theme.of(context).colorScheme.primary.withValues(alpha: 0.7)],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
@@ -111,13 +110,12 @@ class _PaywallScreenState extends State<PaywallScreen> {
 
   Widget _buildFeaturesList(double screenWidth) {
     final features = [
-      ('Detailed Stats & Charts', Icons.bar_chart),
-      ('Focus Streak Tracking', Icons.local_fire_department),
-      ('Dark & Custom Themes', Icons.palette),
-      ('Ambient Sounds', Icons.music_note),
-      ('Custom Timer Durations', Icons.tune),
-      ('Unlimited Categories', Icons.category),
-      ('Cloud Sync', Icons.cloud_sync),
+      // Keep in sync with what is actually gated in the app.
+      ('Weekly Charts & Session History', Icons.bar_chart),
+      ('Ambient Focus Sounds', Icons.music_note),
+      ('Custom Color Themes', Icons.palette),
+      ('Unlimited Task Categories', Icons.category),
+      ('Cloud Sync Across Devices', Icons.cloud_sync),
     ];
 
     return Column(
@@ -129,10 +127,10 @@ class _PaywallScreenState extends State<PaywallScreen> {
               width: screenWidth * 0.09,
               height: screenWidth * 0.09,
               decoration: BoxDecoration(
-                color: AppTheme.primaryColor.withValues(alpha: 0.1),
+                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: Icon(f.$2, size: screenWidth * 0.05, color: AppTheme.primaryColor),
+              child: Icon(f.$2, size: screenWidth * 0.05, color: Theme.of(context).colorScheme.primary),
             ),
             SizedBox(width: screenWidth * 0.04),
             Text(
@@ -155,16 +153,35 @@ class _PaywallScreenState extends State<PaywallScreen> {
       return _buildFallbackPackages(context, sub, screenWidth);
     }
 
+    // Savings are computed from the real store prices (never hard-coded), by
+    // comparing each plan's monthly-equivalent cost with the priciest one.
+    final monthlyCosts = {
+      for (final p in sub.packages) p: _monthlyEquivalent(p),
+    };
+    final knownCosts = monthlyCosts.values.whereType<double>();
+    final maxMonthly = knownCosts.isEmpty
+        ? null
+        : knownCosts.reduce((a, b) => a > b ? a : b);
+    final recommended = sub.packages.reduce((a, b) =>
+        _periodRank(b.packageType) > _periodRank(a.packageType) ? b : a);
+
     return Column(
       children: sub.packages.map((package) {
         final product = package.storeProduct;
+        final monthly = monthlyCosts[package];
+        final savings = (monthly != null && maxMonthly != null && maxMonthly > 0)
+            ? ((1 - monthly / maxMonthly) * 100).floor()
+            : 0;
         return _buildPackageCard(
-          title: product.title,
+          title: _planTitle(package),
           price: product.priceString,
-          period: _getPeriodLabel(package),
+          period: savings >= 5
+              ? 'Save $savings% · ${_billingLabel(package)}'
+              : _billingLabel(package),
           screenWidth: screenWidth,
           onTap: () => _handlePurchase(sub, package),
-          isRecommended: package.packageType == PackageType.monthly,
+          isRecommended:
+              sub.packages.length > 1 && identical(package, recommended),
         );
       }).toList(),
     );
@@ -172,40 +189,105 @@ class _PaywallScreenState extends State<PaywallScreen> {
 
   Widget _buildFallbackPackages(
       BuildContext context, SubscriptionProvider sub, double screenWidth) {
-    // Shown when RevenueCat offerings couldn't load — either the SDK isn't
-    // configured yet (placeholder key) or the store is unreachable. Tapping a
-    // card explains why purchasing isn't available rather than doing nothing.
-    void unavailable() {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(sub.purchasesAvailable
-              ? 'Subscriptions are temporarily unavailable. Please try again later.'
-              : 'In-app purchases aren\'t set up yet. Check back soon!'),
-        ),
-      );
-    }
-
-    return Column(
-      children: [
-        _buildPackageCard(
-          title: 'Weekly',
-          price: '\$2.99/week',
-          period: 'Cancel anytime',
-          screenWidth: screenWidth,
-          onTap: unavailable,
-          isRecommended: false,
-        ),
-        SizedBox(height: screenWidth * 0.03),
-        _buildPackageCard(
-          title: 'Monthly',
-          price: '\$7.99/month',
-          period: 'Best value — save 33%',
-          screenWidth: screenWidth,
-          onTap: unavailable,
-          isRecommended: true,
-        ),
-      ],
+    // Shown when RevenueCat offerings couldn't load — the store is
+    // unreachable or products aren't set up yet. Never show made-up prices.
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: screenWidth * 0.04),
+      child: Column(
+        children: [
+          Icon(Icons.cloud_off, color: Colors.grey.shade500),
+          const SizedBox(height: 8),
+          Text(
+            sub.error ??
+                "Subscription plans couldn't be loaded. Check your connection "
+                    'and try again.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Colors.grey.shade600),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton(
+            onPressed: sub.loadPackages,
+            child: const Text('Try Again'),
+          ),
+        ],
+      ),
     );
+  }
+
+  static int _periodRank(PackageType type) {
+    switch (type) {
+      case PackageType.weekly:
+        return 1;
+      case PackageType.monthly:
+        return 2;
+      case PackageType.twoMonth:
+        return 3;
+      case PackageType.threeMonth:
+        return 4;
+      case PackageType.sixMonth:
+        return 5;
+      case PackageType.annual:
+        return 6;
+      default:
+        return 0;
+    }
+  }
+
+  static double? _monthlyEquivalent(Package package) {
+    final price = package.storeProduct.price;
+    switch (package.packageType) {
+      case PackageType.weekly:
+        return price * 52 / 12;
+      case PackageType.monthly:
+        return price;
+      case PackageType.twoMonth:
+        return price / 2;
+      case PackageType.threeMonth:
+        return price / 3;
+      case PackageType.sixMonth:
+        return price / 6;
+      case PackageType.annual:
+        return price / 12;
+      default:
+        return null;
+    }
+  }
+
+  static String _planTitle(Package package) {
+    switch (package.packageType) {
+      case PackageType.weekly:
+        return 'Weekly';
+      case PackageType.monthly:
+        return 'Monthly';
+      case PackageType.twoMonth:
+        return '2 Months';
+      case PackageType.threeMonth:
+        return '3 Months';
+      case PackageType.sixMonth:
+        return '6 Months';
+      case PackageType.annual:
+        return 'Yearly';
+      case PackageType.lifetime:
+        return 'Lifetime';
+      default:
+        // Play product titles end with " (App Name)"; strip it.
+        return package.storeProduct.title.replaceAll(RegExp(r'\s*\(.*\)$'), '');
+    }
+  }
+
+  static String _billingLabel(Package package) {
+    switch (package.packageType) {
+      case PackageType.weekly:
+        return 'Billed weekly';
+      case PackageType.monthly:
+        return 'Billed monthly';
+      case PackageType.annual:
+        return 'Billed yearly';
+      case PackageType.lifetime:
+        return 'One-time purchase';
+      default:
+        return 'Cancel anytime';
+    }
   }
 
   Widget _buildPackageCard({
@@ -224,10 +306,10 @@ class _PaywallScreenState extends State<PaywallScreen> {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: isRecommended ? AppTheme.primaryColor : Colors.grey.shade300,
+            color: isRecommended ? Theme.of(context).colorScheme.primary : Colors.grey.shade300,
             width: isRecommended ? 2 : 1,
           ),
-          color: isRecommended ? AppTheme.primaryColor.withValues(alpha: 0.04) : null,
+          color: isRecommended ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.04) : null,
         ),
         child: Row(
           children: [
@@ -252,11 +334,11 @@ class _PaywallScreenState extends State<PaywallScreen> {
                             vertical: 2,
                           ),
                           decoration: BoxDecoration(
-                            color: AppTheme.primaryColor,
+                            color: Theme.of(context).colorScheme.primary,
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
-                            'BEST',
+                            'BEST VALUE',
                             style: TextStyle(
                               fontSize: screenWidth * 0.025,
                               color: Colors.white,
@@ -283,7 +365,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
               style: TextStyle(
                 fontSize: screenWidth * 0.045,
                 fontWeight: FontWeight.w700,
-                color: AppTheme.primaryColor,
+                color: Theme.of(context).colorScheme.primary,
               ),
             ),
           ],
@@ -330,19 +412,6 @@ class _PaywallScreenState extends State<PaywallScreen> {
       ),
       textAlign: TextAlign.center,
     );
-  }
-
-  String _getPeriodLabel(Package package) {
-    switch (package.packageType) {
-      case PackageType.weekly:
-        return 'Cancel anytime';
-      case PackageType.monthly:
-        return 'Best value — save 33%';
-      case PackageType.annual:
-        return 'Best value — save 60%';
-      default:
-        return '';
-    }
   }
 
   Future<void> _handlePurchase(SubscriptionProvider sub, Package package) async {

@@ -2,7 +2,6 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/timer_provider.dart';
-import '../config/theme.dart';
 
 class TimerDisplay extends StatelessWidget {
   const TimerDisplay({super.key});
@@ -22,7 +21,7 @@ class TimerDisplay extends StatelessWidget {
           child: CustomPaint(
             painter: _TimerPainter(
               progress: timer.progress,
-              color: _getColorForSession(timer.sessionType),
+              color: _getColorForSession(context, timer.sessionType),
               backgroundColor: Theme.of(context).brightness == Brightness.dark
                   ? Colors.grey.shade800
                   : Colors.grey.shade200,
@@ -57,11 +56,11 @@ class TimerDisplay extends StatelessWidget {
     );
   }
 
-  Color _getColorForSession(dynamic type) {
+  Color _getColorForSession(BuildContext context, dynamic type) {
     final typeName = type.toString();
     if (typeName.contains('shortBreak')) return const Color(0xFF4CAF50);
     if (typeName.contains('longBreak')) return const Color(0xFF2196F3);
-    return AppTheme.primaryColor;
+    return Theme.of(context).colorScheme.primary;
   }
 }
 

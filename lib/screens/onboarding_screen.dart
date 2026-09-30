@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../config/theme.dart';
 
 class OnboardingScreen extends StatefulWidget {
   final VoidCallback onComplete;
@@ -103,7 +102,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         margin: EdgeInsets.only(right: screenWidth * 0.02),
                         decoration: BoxDecoration(
                           color: _currentPage == index
-                              ? AppTheme.primaryColor
+                              ? Theme.of(context).colorScheme.primary
                               : Colors.grey.shade300,
                           borderRadius: BorderRadius.circular(4),
                         ),
@@ -125,7 +124,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       width: screenWidth * 0.14,
                       height: screenWidth * 0.14,
                       decoration: BoxDecoration(
-                        color: AppTheme.primaryColor,
+                        color: Theme.of(context).colorScheme.primary,
                         shape: BoxShape.circle,
                       ),
                       child: Icon(
@@ -186,10 +185,10 @@ class _OnboardingPage extends StatelessWidget {
             width: iconContainerSize,
             height: iconContainerSize,
             decoration: BoxDecoration(
-              color: AppTheme.primaryColor.withValues(alpha: 0.1),
+              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
               shape: BoxShape.circle,
             ),
-            child: Icon(data.icon, size: iconSize, color: AppTheme.primaryColor),
+            child: Icon(data.icon, size: iconSize, color: Theme.of(context).colorScheme.primary),
           ),
           SizedBox(height: screenHeight * 0.05),
           Text(

@@ -5,7 +5,6 @@ import '../widgets/timer_controls.dart';
 import '../widgets/session_type_selector.dart';
 import '../providers/timer_provider.dart';
 import '../providers/task_provider.dart';
-import '../config/theme.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -26,11 +25,11 @@ class HomeScreen extends StatelessWidget {
                 SizedBox(height: topPadding),
                 const SessionTypeSelector(),
                 SizedBox(height: screenHeight * 0.015),
-                _buildActiveTaskChip(timer, taskProvider, screenWidth),
+                _buildActiveTaskChip(context, timer, taskProvider, screenWidth),
                 const Spacer(),
                 const TimerDisplay(),
                 SizedBox(height: screenHeight * 0.02),
-                _buildSessionDots(timer, screenWidth),
+                _buildSessionDots(context, timer, screenWidth),
                 const Spacer(),
                 const TimerControls(),
                 SizedBox(height: bottomPadding),
@@ -43,6 +42,7 @@ class HomeScreen extends StatelessWidget {
   }
 
   Widget _buildActiveTaskChip(
+    BuildContext context,
       TimerProvider timer, TaskProvider taskProvider, double screenWidth) {
     if (timer.activeTaskId == null) {
       return Padding(
@@ -65,13 +65,13 @@ class HomeScreen extends StatelessWidget {
         vertical: screenWidth * 0.02,
       ),
       decoration: BoxDecoration(
-        color: AppTheme.primaryColor.withValues(alpha: 0.08),
+        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.task_alt, size: screenWidth * 0.04, color: AppTheme.primaryColor),
+          Icon(Icons.task_alt, size: screenWidth * 0.04, color: Theme.of(context).colorScheme.primary),
           SizedBox(width: screenWidth * 0.02),
           Flexible(
             child: Text(
@@ -79,7 +79,7 @@ class HomeScreen extends StatelessWidget {
               style: TextStyle(
                 fontSize: screenWidth * 0.035,
                 fontWeight: FontWeight.w500,
-                color: AppTheme.primaryColor,
+                color: Theme.of(context).colorScheme.primary,
               ),
               overflow: TextOverflow.ellipsis,
             ),
@@ -94,7 +94,7 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildSessionDots(TimerProvider timer, double screenWidth) {
+  Widget _buildSessionDots(BuildContext context, TimerProvider timer, double screenWidth) {
     final dotSize = screenWidth * 0.025;
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
@@ -107,7 +107,7 @@ class HomeScreen extends StatelessWidget {
           margin: EdgeInsets.symmetric(horizontal: screenWidth * 0.01),
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: isCompleted ? AppTheme.primaryColor : Colors.grey.shade300,
+            color: isCompleted ? Theme.of(context).colorScheme.primary : Colors.grey.shade300,
           ),
         );
       }),

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/timer_provider.dart';
-import '../config/theme.dart';
 import '../models/pomodoro_session.dart';
 
 class SessionTypeSelector extends StatelessWidget {
@@ -21,7 +20,7 @@ class SessionTypeSelector extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               _buildTab(context, timer, SessionType.work, 'Focus',
-                  AppTheme.primaryColor),
+                  Theme.of(context).colorScheme.primary),
               _buildTab(context, timer, SessionType.shortBreak, 'Short',
                   const Color(0xFF4CAF50)),
               _buildTab(context, timer, SessionType.longBreak, 'Long',

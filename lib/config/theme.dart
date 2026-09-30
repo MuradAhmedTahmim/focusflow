@@ -3,21 +3,27 @@ import 'package:flutter/material.dart';
 class AppTheme {
   static const Color primaryColor = Color(0xFF6750A4);
 
-  static ThemeData get lightTheme {
+  /// Accent colours offered as FocusFlow Pro themes. The first entry is the
+  /// default and is always available to free users.
+  static const Map<String, Color> accentColors = {
+    'Violet': primaryColor,
+    'Ocean': Color(0xFF1E88E5),
+    'Forest': Color(0xFF2E7D32),
+    'Sunset': Color(0xFFEF6C00),
+    'Rose': Color(0xFFD81B60),
+    'Teal': Color(0xFF00897B),
+  };
+
+  static ThemeData lightTheme([Color seed = primaryColor]) {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
-      colorSchemeSeed: const Color(0xFF6750A4),
+      colorSchemeSeed: seed,
       scaffoldBackgroundColor: const Color(0xFFF8F9FA),
       appBarTheme: const AppBarTheme(
         centerTitle: true,
         elevation: 0,
         backgroundColor: Colors.transparent,
-      ),
-      bottomNavigationBarTheme: const BottomNavigationBarThemeData(
-        type: BottomNavigationBarType.fixed,
-        selectedItemColor: Color(0xFF6750A4),
-        unselectedItemColor: Color(0xFF9E9E9E),
       ),
       cardTheme: CardThemeData(
         elevation: 0,
@@ -27,21 +33,16 @@ class AppTheme {
     );
   }
 
-  static ThemeData get darkTheme {
+  static ThemeData darkTheme([Color seed = primaryColor]) {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
-      colorSchemeSeed: const Color(0xFF6750A4),
+      colorSchemeSeed: seed,
       scaffoldBackgroundColor: const Color(0xFF121212),
       appBarTheme: const AppBarTheme(
         centerTitle: true,
         elevation: 0,
         backgroundColor: Colors.transparent,
-      ),
-      bottomNavigationBarTheme: const BottomNavigationBarThemeData(
-        type: BottomNavigationBarType.fixed,
-        selectedItemColor: Color(0xFFD0BCFF),
-        unselectedItemColor: Color(0xFF9E9E9E),
       ),
       cardTheme: CardThemeData(
         elevation: 0,

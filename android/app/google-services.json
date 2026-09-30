@@ -12,11 +12,11 @@
             }
         },
         "oauth_client": [{
-                "client_id": "1083792167536-ckfqm8b5tnmjnd32ps51k58tfqtkkqtb.apps.googleusercontent.com",
+                "client_id": "1083792167536-b1a8gn8gap0ei99p23avno2vp490feet.apps.googleusercontent.com",
                 "client_type": 1,
                 "android_info": {
                     "package_name": "com.focusflow.focusflow",
-                    "certificate_hash": "a98555bea2ce2b47f37c29ead03f2539e5197091"
+                    "certificate_hash": "f559e6b76248320a627099d25270e5b5da2f1197"
                 }
             },
             {

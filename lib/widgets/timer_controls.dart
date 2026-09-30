@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/timer_provider.dart';
-import '../config/theme.dart';
 import '../models/pomodoro_session.dart';
 
 class TimerControls extends StatelessWidget {
@@ -25,7 +24,7 @@ class TimerControls extends StatelessWidget {
                 screenWidth: screenWidth,
               ),
             SizedBox(width: screenWidth * 0.06),
-            _buildMainButton(timer, screenWidth),
+            _buildMainButton(context, timer, screenWidth),
             SizedBox(width: screenWidth * 0.06),
             if (timer.state == TimerState.idle)
               _buildButton(
@@ -41,7 +40,7 @@ class TimerControls extends StatelessWidget {
     );
   }
 
-  Widget _buildMainButton(TimerProvider timer, double screenWidth) {
+  Widget _buildMainButton(BuildContext context, TimerProvider timer, double screenWidth) {
     final isRunning = timer.state == TimerState.running;
     final icon = isRunning ? Icons.pause_rounded : Icons.play_arrow_rounded;
     final onPressed = isRunning ? timer.pause : timer.start;
@@ -54,11 +53,11 @@ class TimerControls extends StatelessWidget {
         width: buttonSize,
         height: buttonSize,
         decoration: BoxDecoration(
-          color: AppTheme.primaryColor,
+          color: Theme.of(context).colorScheme.primary,
           shape: BoxShape.circle,
           boxShadow: [
             BoxShadow(
-              color: AppTheme.primaryColor.withValues(alpha: 0.3),
+              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3),
               blurRadius: 12,
               offset: const Offset(0, 4),
             ),

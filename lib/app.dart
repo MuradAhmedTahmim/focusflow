@@ -13,6 +13,7 @@ import 'providers/stats_provider.dart';
 import 'providers/auth_provider.dart';
 import 'providers/sync_provider.dart';
 import 'providers/subscription_provider.dart';
+import 'services/audio_service.dart';
 import 'utils/paywall_helper.dart';
 import 'config/theme.dart';
 
@@ -149,6 +150,15 @@ class _AppState extends State<App> {
     });
     subscriptionProvider.addListener(maybeSyncOnEligibility);
 
+    // Ambient sounds are Pro-only; stop playback if the subscription lapses.
+    final audioService = context.read<AudioService>();
+    subscriptionProvider.addListener(() {
+      if (!subscriptionProvider.isPremium &&
+          audioService.currentSound != AmbientSound.none) {
+        audioService.stop();
+      }
+    });
+
     settingsProvider.addListener(() {
       timerProvider.updateDurations(
         workDuration: settingsProvider.workDuration,
@@ -164,13 +174,18 @@ class _AppState extends State<App> {
 
   @override
   Widget build(BuildContext context) {
-    final isDarkMode = context.watch<SettingsProvider>().isDarkMode;
+    final settings = context.watch<SettingsProvider>();
+    final isDarkMode = settings.isDarkMode;
+    // Custom accent themes are a Pro feature; fall back to the default seed
+    // if the subscription lapses.
+    final isPremium = context.watch<SubscriptionProvider>().isPremium;
+    final seed = isPremium ? settings.accentColor : AppTheme.primaryColor;
 
     return MaterialApp(
       title: 'FocusFlow',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.lightTheme,
-      darkTheme: AppTheme.darkTheme,
+      theme: AppTheme.lightTheme(seed),
+      darkTheme: AppTheme.darkTheme(seed),
       themeMode: isDarkMode ? ThemeMode.dark : ThemeMode.light,
       home: _loaded
           ? (_showOnboarding

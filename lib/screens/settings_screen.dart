@@ -5,6 +5,8 @@ import '../providers/settings_provider.dart';
 import '../providers/subscription_provider.dart';
 import '../services/audio_service.dart';
 import '../config/theme.dart';
+import '../utils/paywall_helper.dart';
+import '../widgets/premium_badge.dart';
 import 'login_screen.dart';
 import 'paywall_screen.dart';
 
@@ -59,12 +61,12 @@ class SettingsScreen extends StatelessWidget {
           children: [
             CircleAvatar(
               radius: screenWidth * 0.06,
-              backgroundColor: AppTheme.primaryColor.withValues(alpha: 0.1),
+              backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
               backgroundImage:
                   auth.photoUrl != null ? NetworkImage(auth.photoUrl!) : null,
               child: auth.photoUrl == null
                   ? Icon(Icons.person,
-                      size: screenWidth * 0.06, color: AppTheme.primaryColor)
+                      size: screenWidth * 0.06, color: Theme.of(context).colorScheme.primary)
                   : null,
             ),
             SizedBox(width: screenWidth * 0.04),
@@ -106,9 +108,9 @@ class SettingsScreen extends StatelessWidget {
         contentPadding: EdgeInsets.zero,
         leading: CircleAvatar(
           radius: screenWidth * 0.055,
-          backgroundColor: AppTheme.primaryColor.withValues(alpha: 0.1),
+          backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
           child: Icon(Icons.person_outline,
-              color: AppTheme.primaryColor, size: screenWidth * 0.055),
+              color: Theme.of(context).colorScheme.primary, size: screenWidth * 0.055),
         ),
         title: Text(
           'Sign In',
@@ -186,8 +188,8 @@ class SettingsScreen extends StatelessWidget {
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 colors: [
-                  AppTheme.primaryColor,
-                  AppTheme.primaryColor.withValues(alpha: 0.75),
+                  Theme.of(context).colorScheme.primary,
+                  Theme.of(context).colorScheme.primary.withValues(alpha: 0.75),
                 ],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
@@ -323,7 +325,7 @@ class SettingsScreen extends StatelessWidget {
           Text('$minutes min',
               style: TextStyle(
                 fontSize: screenWidth * 0.036,
-                color: AppTheme.primaryColor,
+                color: Theme.of(context).colorScheme.primary,
                 fontWeight: FontWeight.w500,
               )),
           const SizedBox(width: 4),
@@ -396,20 +398,89 @@ class SettingsScreen extends StatelessWidget {
         _buildCard(
           context: context,
           screenWidth: screenWidth,
-          child: SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text('Dark Mode',
-                style: TextStyle(fontSize: screenWidth * 0.038)),
-            subtitle: Text('Switch to dark theme',
-                style: TextStyle(fontSize: screenWidth * 0.032)),
-            secondary: Icon(
-              settings.isDarkMode ? Icons.dark_mode : Icons.light_mode,
-              color: AppTheme.primaryColor,
-            ),
-            value: settings.isDarkMode,
-            onChanged: (v) => settings.setDarkMode(v),
+          child: Column(
+            children: [
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text('Dark Mode',
+                    style: TextStyle(fontSize: screenWidth * 0.038)),
+                subtitle: Text('Switch to dark theme',
+                    style: TextStyle(fontSize: screenWidth * 0.032)),
+                secondary: Icon(
+                  settings.isDarkMode ? Icons.dark_mode : Icons.light_mode,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+                value: settings.isDarkMode,
+                onChanged: (v) => settings.setDarkMode(v),
+              ),
+              const Divider(height: 1),
+              _buildAccentPicker(context, settings, screenWidth),
+            ],
           ),
         ),
+      ],
+    );
+  }
+
+  Widget _buildAccentPicker(
+      BuildContext context, SettingsProvider settings, double screenWidth) {
+    final isPremium = context.watch<SubscriptionProvider>().isPremium;
+    final swatch = screenWidth * 0.09;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(Icons.palette,
+              color: Theme.of(context).colorScheme.primary),
+          title: Text('Color Theme',
+              style: TextStyle(fontSize: screenWidth * 0.038)),
+          trailing: isPremium ? null : const PremiumBadge(size: 16),
+        ),
+        Wrap(
+          spacing: screenWidth * 0.03,
+          runSpacing: screenWidth * 0.03,
+          children: AppTheme.accentColors.entries.map((entry) {
+            final isDefault = entry.key == AppTheme.accentColors.keys.first;
+            final isSelected = isPremium
+                ? settings.accentName == entry.key
+                : isDefault;
+            return Tooltip(
+              message: entry.key,
+              child: GestureDetector(
+                onTap: () {
+                  if (isPremium) {
+                    settings.setAccent(entry.key);
+                  } else if (!isDefault) {
+                    PaywallHelper.showPaywallIfNeeded(context);
+                  }
+                },
+                child: Container(
+                  width: swatch,
+                  height: swatch,
+                  decoration: BoxDecoration(
+                    color: entry.value,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: isSelected
+                          ? Theme.of(context).colorScheme.onSurface
+                          : Colors.transparent,
+                      width: 2.5,
+                    ),
+                  ),
+                  child: !isPremium && !isDefault
+                      ? Icon(Icons.lock,
+                          size: swatch * 0.45, color: Colors.white)
+                      : isSelected
+                          ? Icon(Icons.check,
+                              size: swatch * 0.5, color: Colors.white)
+                          : null,
+                ),
+              ),
+            );
+          }).toList(),
+        ),
+        SizedBox(height: screenWidth * 0.02),
       ],
     );
   }
@@ -421,17 +492,25 @@ class SettingsScreen extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.only(left: 4, bottom: 8),
-          child: Text(
-            'Ambient Sounds',
-            style: TextStyle(
-              fontSize: screenWidth * 0.04,
-              fontWeight: FontWeight.w600,
-              color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
-            ),
+          child: Row(
+            children: [
+              Text(
+                'Ambient Sounds',
+                style: TextStyle(
+                  fontSize: screenWidth * 0.04,
+                  fontWeight: FontWeight.w600,
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
+                ),
+              ),
+              if (!context.watch<SubscriptionProvider>().isPremium) ...[
+                const SizedBox(width: 8),
+                const PremiumBadge(size: 14),
+              ],
+            ],
           ),
         ),
-        Consumer<AudioService>(
-          builder: (context, audioService, child) => _buildCard(
+        Consumer2<AudioService, SubscriptionProvider>(
+          builder: (context, audioService, sub, child) => _buildCard(
             context: context,
             screenWidth: screenWidth,
             child: Column(
@@ -443,7 +522,7 @@ class SettingsScreen extends StatelessWidget {
                     sound == AmbientSound.none
                         ? Icons.volume_off
                         : Icons.music_note,
-                    color: isSelected ? AppTheme.primaryColor : null,
+                    color: isSelected ? Theme.of(context).colorScheme.primary : null,
                   ),
                   title: Text(
                     AudioService.getSoundName(sound),
@@ -451,13 +530,22 @@ class SettingsScreen extends StatelessWidget {
                       fontSize: screenWidth * 0.038,
                       fontWeight:
                           isSelected ? FontWeight.w600 : FontWeight.normal,
-                      color: isSelected ? AppTheme.primaryColor : null,
+                      color: isSelected ? Theme.of(context).colorScheme.primary : null,
                     ),
                   ),
                   trailing: isSelected
-                      ? const Icon(Icons.check, color: AppTheme.primaryColor)
-                      : null,
-                  onTap: () => audioService.play(sound),
+                      ? Icon(Icons.check, color: Theme.of(context).colorScheme.primary)
+                      : (!sub.isPremium && sound != AmbientSound.none
+                          ? Icon(Icons.lock_outline,
+                              size: 18, color: Colors.grey.shade500)
+                          : null),
+                  onTap: () {
+                    if (sound != AmbientSound.none && !sub.isPremium) {
+                      PaywallHelper.showPaywallIfNeeded(context);
+                      return;
+                    }
+                    audioService.play(sound);
+                  },
                 );
               }).toList(),
             ),

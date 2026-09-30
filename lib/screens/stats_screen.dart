@@ -1,7 +1,12 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:fl_chart/fl_chart.dart';
 import '../providers/stats_provider.dart';
+import '../providers/subscription_provider.dart';
+import '../utils/paywall_helper.dart';
+import '../widgets/premium_badge.dart';
 import '../widgets/streak_card.dart';
 
 class StatsScreen extends StatelessWidget {
@@ -14,8 +19,28 @@ class StatsScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('Statistics'),
       ),
-      body: Consumer<StatsProvider>(
-        builder: (context, stats, _) {
+      body: Consumer2<StatsProvider, SubscriptionProvider>(
+        builder: (context, stats, sub, _) {
+          // Streak and summary cards are free; the weekly chart and session
+          // history are FocusFlow Pro.
+          if (!sub.isPremium) {
+            return SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  StreakCard(
+                    currentStreak: stats.currentStreak,
+                    longestStreak: stats.longestStreak,
+                  ),
+                  const SizedBox(height: 24),
+                  _buildSummaryCards(context, stats),
+                  const SizedBox(height: 24),
+                  _buildLockedInsights(context, stats),
+                ],
+              ),
+            );
+          }
           return SingleChildScrollView(
             padding: const EdgeInsets.all(20),
             child: Column(
@@ -81,6 +106,39 @@ class StatsScreen extends StatelessWidget {
             value: '${stats.averageDailyMinutes.round()}m',
             color: Colors.purple,
           ),
+        ),
+      ],
+    );
+  }
+
+  /// Blurred preview of the weekly chart with an unlock prompt, shown to
+  /// free users in place of the Pro insights.
+  Widget _buildLockedInsights(BuildContext context, StatsProvider stats) {
+    final theme = Theme.of(context);
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        ImageFiltered(
+          imageFilter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
+          child: IgnorePointer(child: _buildWeeklyChart(context, stats)),
+        ),
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const PremiumBadge(size: 22),
+            const SizedBox(height: 12),
+            Text(
+              'Weekly charts & session history',
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 12),
+            FilledButton(
+              onPressed: () => PaywallHelper.showPaywallIfNeeded(context),
+              child: const Text('Unlock with Pro'),
+            ),
+          ],
         ),
       ],
     );

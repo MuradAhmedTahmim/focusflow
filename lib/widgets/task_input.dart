@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../config/constants.dart';
-import '../config/theme.dart';
 import '../providers/settings_provider.dart';
 import '../utils/paywall_helper.dart';
 
@@ -86,10 +85,10 @@ class _TaskInputState extends State<TaskInput> {
                       label: Text(cat, style: TextStyle(fontSize: 13)),
                       selected: isSelected,
                       selectedColor:
-                          AppTheme.primaryColor.withValues(alpha: 0.15),
+                          Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                       labelStyle: TextStyle(
                         color: isSelected
-                            ? AppTheme.primaryColor
+                            ? Theme.of(context).colorScheme.primary
                             : Colors.grey.shade700,
                         fontWeight:
                             isSelected ? FontWeight.w600 : FontWeight.w400,
@@ -107,7 +106,7 @@ class _TaskInputState extends State<TaskInput> {
           ElevatedButton(
             onPressed: _submit,
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppTheme.primaryColor,
+              backgroundColor: Theme.of(context).colorScheme.primary,
               foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(vertical: 14),
               shape: RoundedRectangleBorder(

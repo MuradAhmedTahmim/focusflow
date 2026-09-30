@@ -4,7 +4,6 @@ import '../providers/task_provider.dart';
 import '../providers/timer_provider.dart';
 import '../widgets/task_tile.dart';
 import '../widgets/task_input.dart';
-import '../config/theme.dart';
 
 class TasksScreen extends StatefulWidget {
   const TasksScreen({super.key});
@@ -114,7 +113,7 @@ class _TasksScreenState extends State<TasksScreen> {
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () => _showAddTask(context),
-        backgroundColor: AppTheme.primaryColor,
+        backgroundColor: Theme.of(context).colorScheme.primary,
         child: const Icon(Icons.add, color: Colors.white),
       ),
     );
@@ -147,14 +146,14 @@ class _TasksScreenState extends State<TasksScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         decoration: BoxDecoration(
           color: isSelected
-              ? AppTheme.primaryColor
-              : AppTheme.primaryColor.withValues(alpha: 0.08),
+              ? Theme.of(context).colorScheme.primary
+              : Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(20),
         ),
         child: Text(
           label,
           style: TextStyle(
-            color: isSelected ? Colors.white : AppTheme.primaryColor,
+            color: isSelected ? Colors.white : Theme.of(context).colorScheme.primary,
             fontWeight: FontWeight.w500,
             fontSize: 13,
           ),
