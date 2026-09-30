@@ -132,13 +132,17 @@ class TimerProvider extends ChangeNotifier {
 
   void _scheduleNotification() {
     final isWork = _sessionType == SessionType.work;
-    _notificationService.scheduleTimerEnd(
-      seconds: _remainingSeconds,
-      title: isWork ? 'Focus session complete!' : 'Break is over!',
-      body: isWork
-          ? 'Great work! Time for a break.'
-          : 'Ready to focus again?',
-    );
+    _notificationService
+        .scheduleTimerEnd(
+          seconds: _remainingSeconds,
+          title: isWork ? 'Focus session complete!' : 'Break is over!',
+          body: isWork
+              ? 'Great work! Time for a break.'
+              : 'Ready to focus again?',
+        )
+        .catchError((Object e) {
+      debugPrint('Failed to schedule timer notification: $e');
+    });
   }
 
   void _startTicking() {

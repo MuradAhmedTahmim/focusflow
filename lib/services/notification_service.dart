@@ -15,7 +15,7 @@ class NotificationService {
 
     tz.initializeTimeZones();
 
-    const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
+    const androidSettings = AndroidInitializationSettings('ic_stat_focusflow');
     const iosSettings = DarwinInitializationSettings(
       requestAlertPermission: true,
       requestBadgePermission: true,
@@ -46,6 +46,13 @@ class NotificationService {
 
     final scheduledTime = tz.TZDateTime.now(tz.local).add(Duration(seconds: seconds));
 
+    // Exact alarms need user permission on Android 12+ (denied by default on
+    // 14+). Without it, scheduling an exact alarm throws, so fall back to an
+    // inexact one, which may arrive a little late but still arrives.
+    final android = _plugin.resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin>();
+    final canExact = await android?.canScheduleExactNotifications() ?? true;
+
     await _plugin.zonedSchedule(
       0,
       title,
@@ -67,7 +74,9 @@ class NotificationService {
           presentSound: true,
         ),
       ),
-      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+      androidScheduleMode: canExact
+          ? AndroidScheduleMode.exactAllowWhileIdle
+          : AndroidScheduleMode.inexactAllowWhileIdle,
       uiLocalNotificationDateInterpretation:
           UILocalNotificationDateInterpretation.absoluteTime,
     );

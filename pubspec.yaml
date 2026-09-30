@@ -34,9 +34,18 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   hive_generator: ^2.0.1
   build_runner: ^2.4.8
+  flutter_launcher_icons: ^0.14.4
 
 flutter:
   uses-material-design: true
 
   assets:
     - assets/sounds/
+
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: "store_assets/icon.png"
+  adaptive_icon_background: "#5B44A0"
+  adaptive_icon_foreground: "store_assets/icon_foreground.png"
+  min_sdk_android: 21

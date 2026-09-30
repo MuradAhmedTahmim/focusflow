@@ -3,21 +3,31 @@ import 'package:flutter/services.dart' show PlatformException;
 import 'package:purchases_flutter/purchases_flutter.dart';
 
 class SubscriptionService {
-  // RevenueCat Test Store key — lets us test the full purchase flow without a
-  // real Google Play/App Store connection. Swap this for the production public
-  // key (goog_.../appl_...) before shipping to real users.
-  // TODO(phase6): Replace with the real RevenueCat public SDK key at launch.
-  static const String _apiKey = 'test_YIHEugcSpzqsuEaoUihVSZKrHLD';
+  // RevenueCat Test Store key — full purchase flow with no real store or money.
+  static const String _testStoreKey = 'test_YIHEugcSpzqsuEaoUihVSZKrHLD';
 
-  static const String _placeholderKey = 'YOUR_REVENUECAT_API_KEY';
+  // RevenueCat public SDK key for Google Play (Project settings > API keys).
+  // Public SDK keys are designed to ship inside the app.
+  static const String _googlePlayKey = 'goog_REPLACE_WITH_REVENUECAT_PLAY_KEY';
+
+  static const String _placeholderKey = 'goog_REPLACE_WITH_REVENUECAT_PLAY_KEY';
+
+  /// Debug builds use the Test Store by default; release builds always use
+  /// Google Play. Force real Play billing in a debug build with
+  /// `--dart-define=RC_TEST_STORE=false`.
+  static const bool _useTestStore =
+      !kReleaseMode && bool.fromEnvironment('RC_TEST_STORE', defaultValue: true);
+
+  static const String _apiKey = _useTestStore ? _testStoreKey : _googlePlayKey;
 
   // Preferred entitlement identifier. If the RevenueCat entitlement was named
   // differently in the dashboard, [_hasPremium] still works because it treats
   // ANY active entitlement as premium (see below).
   static const String entitlementId = 'premium';
 
-  static const String weeklyId = 'focusflow_weekly';
-  static const String monthlyId = 'focusflow_monthly';
+  // Google Play subscription product IDs (create these in Play Console).
+  static const String monthlyId = 'focusflow_pro_monthly';
+  static const String yearlyId = 'focusflow_pro_yearly';
 
   /// True once [init] has successfully configured the SDK. When the API key
   /// is still the placeholder, this stays false and all calls no-op safely.
