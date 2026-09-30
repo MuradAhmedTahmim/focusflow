@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:purchases_flutter/purchases_flutter.dart';
+import '../config/constants.dart';
 import '../providers/subscription_provider.dart';
+import '../utils/links.dart';
 
 class PaywallScreen extends StatefulWidget {
   const PaywallScreen({super.key});
@@ -400,17 +402,45 @@ class _PaywallScreenState extends State<PaywallScreen> {
   }
 
   Widget _buildLegalText(double screenWidth) {
-    return Text(
-      'Subscription automatically renews unless auto-renew is turned off at least '
-      '24 hours before the end of the current period. Your account will be charged '
-      'for renewal within 24 hours prior to the end of the current period. You can '
-      'manage and cancel your subscriptions in your App Store or Google Play settings.',
-      style: TextStyle(
-        fontSize: screenWidth * 0.028,
-        color: Colors.grey.shade500,
-        height: 1.4,
-      ),
-      textAlign: TextAlign.center,
+    final linkStyle = TextButton.styleFrom(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      minimumSize: Size.zero,
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      textStyle: TextStyle(fontSize: screenWidth * 0.03),
+    );
+    return Column(
+      children: [
+        Text(
+          'Subscriptions renew automatically at the price shown until '
+          'cancelled. Cancel anytime in Google Play > Payments & '
+          'subscriptions; cancellation takes effect at the end of the '
+          'current billing period.',
+          style: TextStyle(
+            fontSize: screenWidth * 0.028,
+            color: Colors.grey.shade500,
+            height: 1.4,
+          ),
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 8),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            TextButton(
+              style: linkStyle,
+              onPressed: () => openLink(context, AppConstants.termsUrl),
+              child: const Text('Terms of Use'),
+            ),
+            Text('·', style: TextStyle(color: Colors.grey.shade500)),
+            TextButton(
+              style: linkStyle,
+              onPressed: () =>
+                  openLink(context, AppConstants.privacyPolicyUrl),
+              child: const Text('Privacy Policy'),
+            ),
+          ],
+        ),
+      ],
     );
   }
 

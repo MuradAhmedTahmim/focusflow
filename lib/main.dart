@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -32,8 +33,16 @@ void main() async {
 
   // Route uncaught Flutter errors to Crashlytics once Firebase is up.
   if (firebaseReady) {
+    // Don't pollute production crash reports with debug-session errors.
+    await FirebaseCrashlytics.instance
+        .setCrashlyticsCollectionEnabled(!kDebugMode);
     FlutterError.onError =
         FirebaseCrashlytics.instance.recordFlutterFatalError;
+    // Also catch errors thrown asynchronously outside the Flutter framework.
+    PlatformDispatcher.instance.onError = (error, stack) {
+      FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
+      return true;
+    };
   }
 
   try {

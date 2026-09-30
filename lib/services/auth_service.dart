@@ -34,4 +34,32 @@ class AuthService {
     await _googleSignIn.signOut();
     await _auth.signOut();
   }
+
+  /// Re-verifies the user with Google. Firebase requires a recent sign-in
+  /// before sensitive operations such as deleting the account. Returns false
+  /// if the user cancelled.
+  Future<bool> reauthenticate() async {
+    final user = _auth.currentUser;
+    if (user == null) return false;
+    final googleUser = await _googleSignIn.signIn();
+    if (googleUser == null) return false;
+    final googleAuth = await googleUser.authentication;
+    final credential = GoogleAuthProvider.credential(
+      accessToken: googleAuth.accessToken,
+      idToken: googleAuth.idToken,
+    );
+    await user.reauthenticateWithCredential(credential);
+    return true;
+  }
+
+  /// Deletes the Firebase account and revokes the app's Google access.
+  Future<void> deleteAccount() async {
+    await _auth.currentUser?.delete();
+    try {
+      await _googleSignIn.disconnect();
+    } catch (_) {
+      // Already disconnected; nothing to revoke.
+    }
+    await _auth.signOut();
+  }
 }

@@ -1,7 +1,7 @@
 import 'package:just_audio/just_audio.dart';
 import 'package:flutter/foundation.dart';
 
-enum AmbientSound { none, rain, forest, whiteNoise }
+enum AmbientSound { none, rain, ocean, whiteNoise, brownNoise }
 
 class AudioService extends ChangeNotifier {
   static final AudioService _instance = AudioService._();
@@ -15,13 +15,13 @@ class AudioService extends ChangeNotifier {
   AmbientSound get currentSound => _currentSound;
   bool get isPlaying => _isPlaying;
 
-  static const Map<AmbientSound, String> _soundUrls = {
-    AmbientSound.rain:
-        'https://cdn.pixabay.com/audio/2022/10/30/audio_84a1c4f6de.mp3',
-    AmbientSound.forest:
-        'https://cdn.pixabay.com/audio/2022/03/15/audio_b21468f874.mp3',
-    AmbientSound.whiteNoise:
-        'https://cdn.pixabay.com/audio/2023/10/07/audio_4986041f58.mp3',
+  // Bundled, royalty-free loops (synthesized for FocusFlow), so sounds work
+  // offline and never depend on a third-party CDN.
+  static const Map<AmbientSound, String> _soundAssets = {
+    AmbientSound.rain: 'assets/sounds/rain.ogg',
+    AmbientSound.ocean: 'assets/sounds/ocean.ogg',
+    AmbientSound.whiteNoise: 'assets/sounds/white_noise.ogg',
+    AmbientSound.brownNoise: 'assets/sounds/brown_noise.ogg',
   };
 
   static String getSoundName(AmbientSound sound) {
@@ -30,10 +30,12 @@ class AudioService extends ChangeNotifier {
         return 'None';
       case AmbientSound.rain:
         return 'Rain';
-      case AmbientSound.forest:
-        return 'Forest';
+      case AmbientSound.ocean:
+        return 'Ocean Waves';
       case AmbientSound.whiteNoise:
         return 'White Noise';
+      case AmbientSound.brownNoise:
+        return 'Brown Noise';
     }
   }
 
@@ -45,8 +47,7 @@ class AudioService extends ChangeNotifier {
 
     try {
       _currentSound = sound;
-      final url = _soundUrls[sound]!;
-      await _player.setUrl(url);
+      await _player.setAsset(_soundAssets[sound]!);
       await _player.setLoopMode(LoopMode.one);
       await _player.setVolume(0.5);
       await _player.play();

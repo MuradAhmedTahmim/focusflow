@@ -40,7 +40,7 @@ class SubscriptionService {
           'Set a real RevenueCat key in subscription_service.dart.');
       return;
     }
-    await Purchases.setLogLevel(LogLevel.debug);
+    await Purchases.setLogLevel(kDebugMode ? LogLevel.debug : LogLevel.warn);
     await Purchases.configure(PurchasesConfiguration(_apiKey));
     _configured = true;
   }

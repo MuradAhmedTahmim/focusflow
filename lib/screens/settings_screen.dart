@@ -4,7 +4,10 @@ import '../providers/auth_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/subscription_provider.dart';
 import '../services/audio_service.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import '../config/constants.dart';
 import '../config/theme.dart';
+import '../utils/links.dart';
 import '../utils/paywall_helper.dart';
 import '../widgets/premium_badge.dart';
 import 'login_screen.dart';
@@ -42,7 +45,7 @@ class SettingsScreen extends StatelessWidget {
               SizedBox(height: screenWidth * 0.06),
               _buildSoundSection(context, screenWidth),
               SizedBox(height: screenWidth * 0.06),
-              _buildAboutSection(screenWidth),
+              _buildAboutSection(context, auth, screenWidth),
             ],
           );
         },
@@ -555,7 +558,9 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildAboutSection(double screenWidth) {
+  Widget _buildAboutSection(
+      BuildContext context, AuthProvider auth, double screenWidth) {
+    final titleStyle = TextStyle(fontSize: screenWidth * 0.038);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -579,12 +584,47 @@ class SettingsScreen extends StatelessWidget {
             children: [
               ListTile(
                 contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.privacy_tip_outlined),
+                title: Text('Privacy Policy', style: titleStyle),
+                trailing: const Icon(Icons.open_in_new, size: 18),
+                onTap: () => openLink(context, AppConstants.privacyPolicyUrl),
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.description_outlined),
+                title: Text('Terms of Use', style: titleStyle),
+                trailing: const Icon(Icons.open_in_new, size: 18),
+                onTap: () => openLink(context, AppConstants.termsUrl),
+              ),
+              if (context.watch<SubscriptionProvider>().isPremium)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.credit_card),
+                  title: Text('Manage Subscription', style: titleStyle),
+                  trailing: const Icon(Icons.open_in_new, size: 18),
+                  onTap: () =>
+                      openLink(context, AppConstants.manageSubscriptionsUrl),
+                ),
+              if (auth.isSignedIn)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.delete_forever, color: Colors.red),
+                  title: Text('Delete Account',
+                      style: titleStyle.copyWith(color: Colors.red)),
+                  onTap: () => _showDeleteAccountDialog(context, auth),
+                ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.info_outline),
-                title: Text('Version',
-                    style: TextStyle(fontSize: screenWidth * 0.038)),
-                trailing: Text('1.0.0',
+                title: Text('Version', style: titleStyle),
+                trailing: FutureBuilder<PackageInfo>(
+                  future: PackageInfo.fromPlatform(),
+                  builder: (context, snap) => Text(
+                    snap.hasData ? snap.data!.version : '',
                     style: TextStyle(
-                        fontSize: screenWidth * 0.035, color: Colors.grey)),
+                        fontSize: screenWidth * 0.035, color: Colors.grey),
+                  ),
+                ),
               ),
             ],
           ),
@@ -610,6 +650,41 @@ class SettingsScreen extends StatelessWidget {
         ),
       ),
       child: child,
+    );
+  }
+
+  void _showDeleteAccountDialog(BuildContext context, AuthProvider auth) {
+    final isPremium = context.read<SubscriptionProvider>().isPremium;
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete Account?'),
+        content: Text(
+          'This permanently deletes your FocusFlow account and all tasks and '
+          'sessions stored in the cloud. Data saved on this device is kept.'
+          '${isPremium ? '\n\nDeleting your account does NOT cancel your '
+              'subscription. Cancel it in Google Play first to stop future '
+              'charges.' : ''}'
+          '\n\nYou will be asked to confirm with Google.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () async {
+              Navigator.pop(dialogContext);
+              final messenger = ScaffoldMessenger.of(context);
+              final error = await auth.deleteAccount();
+              messenger.showSnackBar(SnackBar(
+                content: Text(error ?? 'Your account has been deleted.'),
+              ));
+            },
+            child: const Text('Delete', style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
     );
   }
 

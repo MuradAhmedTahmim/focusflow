@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../services/auth_service.dart';
+import '../services/firestore_service.dart';
 
 class AuthProvider extends ChangeNotifier {
   final AuthService _authService = AuthService();
@@ -36,7 +37,7 @@ class AuthProvider extends ChangeNotifier {
       return user != null;
     } catch (e) {
       _isLoading = false;
-      _error = e.toString();
+      _error = "Sign-in failed. Check your connection and try again.";
       debugPrint('Google Sign-In Error: $e');
       notifyListeners();
       return false;
@@ -50,5 +51,26 @@ class AuthProvider extends ChangeNotifier {
 
   Future<void> signOut() async {
     await _authService.signOut();
+  }
+
+  /// Permanently deletes the account and all cloud data. Returns null on
+  /// success, or a user-facing message on failure/cancellation.
+  Future<String?> deleteAccount() async {
+    _isLoading = true;
+    notifyListeners();
+    try {
+      if (!await _authService.reauthenticate()) {
+        return 'Account deletion cancelled.';
+      }
+      await FirestoreService().deleteAllUserData();
+      await _authService.deleteAccount();
+      return null;
+    } catch (e) {
+      debugPrint('Account deletion error: $e');
+      return "Couldn't delete your account. Please try again.";
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
   }
 }
