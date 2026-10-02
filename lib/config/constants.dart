@@ -13,6 +13,10 @@ class AppConstants {
   static const String privacyPolicyUrl = '$_siteUrl/privacy';
   static const String termsUrl = '$_siteUrl/terms';
 
+  static const String supportEmail = 'bismillahstudio.apps@gmail.com';
+  static const String supportMailto =
+      'mailto:$supportEmail?subject=FocusFlow%20support';
+
   /// Google Play's own subscription management page.
   static const String manageSubscriptionsUrl =
       'https://play.google.com/store/account/subscriptions';

@@ -584,6 +584,13 @@ class SettingsScreen extends StatelessWidget {
             children: [
               ListTile(
                 contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.mail_outline),
+                title: Text('Contact Support', style: titleStyle),
+                subtitle: const Text(AppConstants.supportEmail),
+                onTap: () => openLink(context, AppConstants.supportMailto),
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.privacy_tip_outlined),
                 title: Text('Privacy Policy', style: titleStyle),
                 trailing: const Icon(Icons.open_in_new, size: 18),

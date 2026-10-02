@@ -1,5 +1,10 @@
 # Google Play listing: FocusFlow
 
+## Developer account
+- Developer name: **Bismillah Studio** (must match the name on the legal pages exactly)
+- Contact email (public): bismillahstudio.apps@gmail.com
+- Website: https://focusflow-c7c0c.web.app
+
 ## App name (max 30)
 FocusFlow: Pomodoro Timer
 
