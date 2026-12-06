@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import '../config/constants.dart';
 import '../models/pomodoro_session.dart';
+import '../services/local_storage_service.dart';
 import '../services/notification_service.dart';
 
 enum TimerState { idle, running, paused }
@@ -27,7 +28,18 @@ class TimerProvider extends ChangeNotifier {
   bool _autoStartBreaks = false;
   bool _autoStartWork = false;
 
+  /// Length of the session in progress, fixed when it starts so a settings
+  /// change mid-session doesn't alter what gets recorded.
+  int? _sessionDuration;
+
   final NotificationService _notificationService = NotificationService();
+
+  /// Where the timer state is saved so a running session survives the app
+  /// being killed in the background. Null in tests that don't need it.
+  final LocalStorageService? _storage;
+  static const String _stateKey = 'timerState';
+
+  TimerProvider([this._storage]);
 
   TimerState get state => _state;
   SessionType get sessionType => _sessionType;
@@ -35,20 +47,11 @@ class TimerProvider extends ChangeNotifier {
   int get completedPomodoros => _completedPomodoros;
   String? get activeTaskId => _activeTaskId;
 
-  int get totalSeconds {
-    switch (_sessionType) {
-      case SessionType.work:
-        return _workDuration;
-      case SessionType.shortBreak:
-        return _shortBreakDuration;
-      case SessionType.longBreak:
-        return _longBreakDuration;
-    }
-  }
+  int get totalSeconds => _sessionDuration ?? _getDurationForType(_sessionType);
 
   double get progress {
     if (totalSeconds == 0) return 0;
-    return 1 - (_remainingSeconds / totalSeconds);
+    return (1 - (_remainingSeconds / totalSeconds)).clamp(0.0, 1.0);
   }
 
   String get timeDisplay {
@@ -84,6 +87,7 @@ class TimerProvider extends ChangeNotifier {
 
   void setActiveTask(String? taskId) {
     _activeTaskId = taskId;
+    _persist();
     notifyListeners();
   }
 
@@ -96,6 +100,7 @@ class TimerProvider extends ChangeNotifier {
     if (_state != TimerState.idle) return;
     _sessionType = type;
     _remainingSeconds = _getDurationForType(type);
+    _persist();
     notifyListeners();
   }
 
@@ -103,10 +108,12 @@ class TimerProvider extends ChangeNotifier {
     if (_state == TimerState.running) return;
 
     _startTime ??= DateTime.now();
+    _sessionDuration ??= _remainingSeconds;
     _endTime = DateTime.now().add(Duration(seconds: _remainingSeconds));
     _state = TimerState.running;
     _startTicking();
     _scheduleNotification();
+    _persist();
     notifyListeners();
   }
 
@@ -117,6 +124,7 @@ class TimerProvider extends ChangeNotifier {
     _state = TimerState.paused;
     _endTime = null;
     _notificationService.cancelAll();
+    _persist();
     notifyListeners();
   }
 
@@ -126,8 +134,71 @@ class TimerProvider extends ChangeNotifier {
     _remainingSeconds = _getDurationForType(_sessionType);
     _endTime = null;
     _startTime = null;
+    _sessionDuration = null;
     _notificationService.cancelAll();
+    _persist();
     notifyListeners();
+  }
+
+  /// Restores the timer saved by an earlier run of the app. Call once, after
+  /// [onSessionSaved] / [onWorkSessionComplete] are wired, so a session that
+  /// finished while the app was dead still gets recorded.
+  void restore() {
+    final raw = _storage?.getSetting(_stateKey);
+    if (raw is! Map) return;
+    try {
+      _sessionType = SessionType.values[raw['type'] as int];
+      _completedPomodoros = raw['completedPomodoros'] as int? ?? 0;
+      _activeTaskId = raw['activeTaskId'] as String?;
+      final state = TimerState.values[raw['state'] as int];
+      if (state == TimerState.idle) {
+        _remainingSeconds = _getDurationForType(_sessionType);
+        notifyListeners();
+        return;
+      }
+      _startTime = DateTime.parse(raw['startTime'] as String);
+      _sessionDuration = raw['sessionDuration'] as int;
+      if (state == TimerState.paused) {
+        _state = TimerState.paused;
+        _remainingSeconds = raw['remainingSeconds'] as int;
+        notifyListeners();
+        return;
+      }
+      final endTime = DateTime.parse(raw['endTime'] as String);
+      final remaining = endTime.difference(DateTime.now()).inSeconds;
+      if (remaining > 0) {
+        // Still running: carry on. The end-of-session notification scheduled
+        // before the app died is still pending.
+        _state = TimerState.running;
+        _endTime = endTime;
+        _remainingSeconds = remaining;
+        _startTicking();
+        notifyListeners();
+      } else {
+        // Finished while the app wasn't running.
+        _onSessionComplete(completedAt: endTime, allowAutoStart: false);
+      }
+    } catch (e) {
+      debugPrint('TimerProvider.restore: ignoring bad saved state: $e');
+      _storage?.deleteSetting(_stateKey);
+    }
+  }
+
+  void _persist() {
+    final storage = _storage;
+    if (storage == null) return;
+    storage.saveSetting(_stateKey, {
+      'state': _state.index,
+      'type': _sessionType.index,
+      'completedPomodoros': _completedPomodoros,
+      'activeTaskId': _activeTaskId,
+      'startTime': _startTime?.toIso8601String(),
+      'endTime': _endTime?.toIso8601String(),
+      'remainingSeconds': _remainingSeconds,
+      'sessionDuration': _sessionDuration,
+    }).catchError((Object e) {
+      debugPrint('TimerProvider: failed to save state: $e');
+    });
   }
 
   void _scheduleNotification() {
@@ -154,7 +225,7 @@ class TimerProvider extends ChangeNotifier {
       final remaining = _endTime!.difference(now).inSeconds;
 
       if (remaining <= 0) {
-        _onSessionComplete();
+        _onSessionComplete(completedAt: _endTime!);
       } else {
         _remainingSeconds = remaining;
         notifyListeners();
@@ -162,17 +233,21 @@ class TimerProvider extends ChangeNotifier {
     });
   }
 
-  void _onSessionComplete() {
+  void _onSessionComplete({
+    required DateTime completedAt,
+    bool allowAutoStart = true,
+  }) {
     _timer?.cancel();
     _remainingSeconds = 0;
     _state = TimerState.idle;
+    _endTime = null;
 
     final session = PomodoroSession(
-      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      id: completedAt.millisecondsSinceEpoch.toString(),
       type: _sessionType,
-      durationSeconds: _getDurationForType(_sessionType),
-      startedAt: _startTime ?? DateTime.now(),
-      completedAt: DateTime.now(),
+      durationSeconds: _sessionDuration ?? _getDurationForType(_sessionType),
+      startedAt: _startTime ?? completedAt,
+      completedAt: completedAt,
       taskId: _activeTaskId,
     );
     onSessionSaved?.call(session);
@@ -183,11 +258,16 @@ class TimerProvider extends ChangeNotifier {
     }
 
     _startTime = null;
+    _sessionDuration = null;
     _moveToNextSession();
+    _persist();
     notifyListeners();
 
     // Auto-start the next session if enabled for its type. Only fires on
-    // natural completion — manual reset()/pause() never reach here.
+    // natural completion while the app is running — manual reset()/pause()
+    // never reach here, and a session restored after the app was killed
+    // would otherwise start late.
+    if (!allowAutoStart) return;
     final nextIsWork = _sessionType == SessionType.work;
     if ((nextIsWork && _autoStartWork) || (!nextIsWork && _autoStartBreaks)) {
       start();

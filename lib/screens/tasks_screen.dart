@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../models/task.dart';
 import '../providers/task_provider.dart';
 import '../providers/timer_provider.dart';
 import '../widgets/task_tile.dart';
@@ -27,17 +28,23 @@ class _TasksScreenState extends State<TasksScreen> {
       body: Consumer<TaskProvider>(
         builder: (context, taskProvider, child) {
           final categories = taskProvider.categories;
+          // select (not watch) so the list doesn't rebuild on every timer tick.
+          final activeTaskId =
+              context.select<TimerProvider, String?>((t) => t.activeTaskId);
           var pendingTasks =
               taskProvider.tasks.where((t) => !t.isCompleted).toList();
           var completedTasks =
               taskProvider.tasks.where((t) => t.isCompleted).toList();
 
-          if (_selectedCategory != null) {
+          // The filtered category may have been deleted or emptied.
+          final filter =
+              categories.contains(_selectedCategory) ? _selectedCategory : null;
+          if (filter != null) {
             pendingTasks = pendingTasks
-                .where((t) => t.category == _selectedCategory)
+                .where((t) => t.category == filter)
                 .toList();
             completedTasks = completedTasks
-                .where((t) => t.category == _selectedCategory)
+                .where((t) => t.category == filter)
                 .toList();
           }
 
@@ -70,7 +77,8 @@ class _TasksScreenState extends State<TasksScreen> {
 
           return Column(
             children: [
-              if (categories.length > 1) _buildCategoryFilter(categories),
+              if (categories.length > 1)
+                _buildCategoryFilter(categories, filter),
               Expanded(
                 child: ListView(
                   padding:
@@ -81,10 +89,18 @@ class _TasksScreenState extends State<TasksScreen> {
                       const SizedBox(height: 8),
                       ...pendingTasks.map((task) => TaskTile(
                             task: task,
-                            isActiveTask: task.id ==
-                                context.read<TimerProvider>().activeTaskId,
-                            onToggle: () => taskProvider.toggleTask(task.id),
-                            onDelete: () => taskProvider.deleteTask(task.id),
+                            isActiveTask: task.id == activeTaskId,
+                            onToggle: () {
+                              // A finished task shouldn't keep collecting
+                              // pomodoros, so unlink it from the timer.
+                              if (task.id == activeTaskId) {
+                                context
+                                    .read<TimerProvider>()
+                                    .setActiveTask(null);
+                              }
+                              taskProvider.toggleTask(task.id);
+                            },
+                            onDelete: () => _deleteWithUndo(taskProvider, task),
                             onSetActive: () {
                               context
                                   .read<TimerProvider>()
@@ -100,7 +116,7 @@ class _TasksScreenState extends State<TasksScreen> {
                             task: task,
                             isActiveTask: false,
                             onToggle: () => taskProvider.toggleTask(task.id),
-                            onDelete: () => taskProvider.deleteTask(task.id),
+                            onDelete: () => _deleteWithUndo(taskProvider, task),
                             onSetActive: null,
                           )),
                     ],
@@ -119,18 +135,18 @@ class _TasksScreenState extends State<TasksScreen> {
     );
   }
 
-  Widget _buildCategoryFilter(List<String> categories) {
+  Widget _buildCategoryFilter(List<String> categories, String? filter) {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Row(
         children: [
-          _buildFilterChip('All', _selectedCategory == null, () {
+          _buildFilterChip('All', filter == null, () {
             setState(() => _selectedCategory = null);
           }),
           ...categories.map((cat) => Padding(
                 padding: const EdgeInsets.only(left: 8),
-                child: _buildFilterChip(cat, _selectedCategory == cat, () {
+                child: _buildFilterChip(cat, filter == cat, () {
                   setState(() => _selectedCategory = cat);
                 }),
               )),
@@ -190,6 +206,19 @@ class _TasksScreenState extends State<TasksScreen> {
         ),
       ],
     );
+  }
+
+  void _deleteWithUndo(TaskProvider taskProvider, Task task) {
+    final messenger = ScaffoldMessenger.of(context);
+    taskProvider.deleteTask(task.id);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(SnackBar(
+      content: Text('"${task.title}" deleted'),
+      action: SnackBarAction(
+        label: 'Undo',
+        onPressed: () => taskProvider.restoreTask(task),
+      ),
+    ));
   }
 
   void _showAddTask(BuildContext context) {

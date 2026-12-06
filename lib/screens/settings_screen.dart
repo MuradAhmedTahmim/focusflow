@@ -2,7 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/settings_provider.dart';
+import '../providers/stats_provider.dart';
 import '../providers/subscription_provider.dart';
+import '../providers/sync_provider.dart';
+import '../providers/task_provider.dart';
+import '../providers/timer_provider.dart';
 import '../services/audio_service.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import '../config/constants.dart';
@@ -683,7 +687,10 @@ class SettingsScreen extends StatelessWidget {
             onPressed: () async {
               Navigator.pop(dialogContext);
               final messenger = ScaffoldMessenger.of(context);
+              final sync = context.read<SyncProvider>();
               final error = await auth.deleteAccount();
+              // The cloud copy is gone; local data now belongs to no account.
+              if (error == null) await sync.forgetSyncedAccount();
               messenger.showSnackBar(SnackBar(
                 content: Text(error ?? 'Your account has been deleted.'),
               ));
@@ -696,20 +703,37 @@ class SettingsScreen extends StatelessWidget {
   }
 
   void _showSignOutDialog(BuildContext context, AuthProvider auth) {
+    final sync = context.read<SyncProvider>();
+    final uid = auth.user?.uid;
+    // Synced data is safe in the cloud, so it's removed from this device on
+    // sign-out; otherwise it would be merged into the next account that signs
+    // in here.
+    final clearsDevice = uid != null && sync.syncedUid == uid;
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: const Text('Sign Out'),
-        content: const Text('Are you sure you want to sign out?'),
+        content: Text(clearsDevice
+            ? 'Your tasks and history are saved in your account and will be '
+                'removed from this device. Sign in again to get them back.'
+            : 'Are you sure you want to sign out?'),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(dialogContext),
             child: const Text('Cancel'),
           ),
           TextButton(
-            onPressed: () {
-              auth.signOut();
-              Navigator.pop(context);
+            onPressed: () async {
+              Navigator.pop(dialogContext);
+              if (clearsDevice) {
+                context.read<TimerProvider>().setActiveTask(null);
+                await sync.clearLocalDataFor(
+                  uid,
+                  context.read<TaskProvider>(),
+                  context.read<StatsProvider>(),
+                );
+              }
+              await auth.signOut();
             },
             child: const Text('Sign Out', style: TextStyle(color: Colors.red)),
           ),

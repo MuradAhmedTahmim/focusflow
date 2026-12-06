@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../config/constants.dart';
 import '../providers/settings_provider.dart';
+import '../providers/task_provider.dart';
 import '../utils/paywall_helper.dart';
 
 class TaskInput extends StatefulWidget {
@@ -59,7 +60,7 @@ class _TaskInputState extends State<TaskInput> {
             decoration: InputDecoration(
               hintText: 'What are you working on?',
               filled: true,
-              fillColor: Colors.grey.shade100,
+              fillColor: Theme.of(context).colorScheme.surfaceContainerHighest,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
                 borderSide: BorderSide.none,
@@ -81,15 +82,21 @@ class _TaskInputState extends State<TaskInput> {
                   final isSelected = cat == _selectedCategory;
                   return Padding(
                     padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
+                    child: InputChip(
                       label: Text(cat, style: TextStyle(fontSize: 13)),
                       selected: isSelected,
+                      showCheckmark: false,
+                      // 'General' is the fallback category and can't be removed.
+                      onDeleted: cat == 'General'
+                          ? null
+                          : () => _confirmDeleteCategory(context, cat),
+                      deleteIcon: const Icon(Icons.close, size: 14),
                       selectedColor:
                           Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                       labelStyle: TextStyle(
                         color: isSelected
                             ? Theme.of(context).colorScheme.primary
-                            : Colors.grey.shade700,
+                            : Theme.of(context).colorScheme.onSurfaceVariant,
                         fontWeight:
                             isSelected ? FontWeight.w600 : FontWeight.w400,
                       ),
@@ -130,6 +137,35 @@ class _TaskInputState extends State<TaskInput> {
       label: const Text('New', style: TextStyle(fontSize: 13)),
       onPressed: () => _onAddCategory(context, settings),
     );
+  }
+
+  Future<void> _confirmDeleteCategory(
+      BuildContext context, String category) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Delete "$category"?'),
+        content: const Text(
+            'Tasks in this category will be moved to General.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Delete', style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    await context.read<TaskProvider>().moveCategory(category, 'General');
+    if (!context.mounted) return;
+    await context.read<SettingsProvider>().removeCategory(category);
+    if (mounted && _selectedCategory == category) {
+      setState(() => _selectedCategory = 'General');
+    }
   }
 
   void _onAddCategory(BuildContext context, SettingsProvider settings) {

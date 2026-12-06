@@ -52,9 +52,8 @@ void main() async {
   }
 
   try {
-    final notificationService = NotificationService();
-    await notificationService.init();
-    await notificationService.requestPermissions();
+    // Permission is requested later, after onboarding (see App).
+    await NotificationService().init();
   } catch (e) {
     debugPrint('Notification init failed: $e');
   }
@@ -73,7 +72,7 @@ void main() async {
       providers: [
         ChangeNotifierProvider(create: (_) => SettingsProvider(storage)),
         ChangeNotifierProvider(create: (_) => StatsProvider(storage)),
-        ChangeNotifierProvider(create: (_) => TimerProvider()),
+        ChangeNotifierProvider(create: (_) => TimerProvider(storage)),
         ChangeNotifierProvider(create: (_) => TaskProvider(storage)),
         ChangeNotifierProvider(create: (_) => AuthProvider()),
         ChangeNotifierProvider(create: (_) => SyncProvider(storage)),

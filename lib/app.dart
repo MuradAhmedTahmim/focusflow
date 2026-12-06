@@ -14,6 +14,7 @@ import 'providers/auth_provider.dart';
 import 'providers/sync_provider.dart';
 import 'providers/subscription_provider.dart';
 import 'services/audio_service.dart';
+import 'services/notification_service.dart';
 import 'utils/paywall_helper.dart';
 import 'config/theme.dart';
 
@@ -58,6 +59,17 @@ class _AppState extends State<App> {
       _showOnboarding = !completed;
       _loaded = true;
     });
+    // Ask for notification permission only once the user knows what the app
+    // does: after onboarding (see onComplete below), not on first launch.
+    if (completed) _requestNotificationPermission();
+  }
+
+  Future<void> _requestNotificationPermission() async {
+    try {
+      await NotificationService().requestPermissions();
+    } catch (e) {
+      debugPrint('Notification permission request failed: $e');
+    }
   }
 
   /// One-time nudge to upgrade, shown once the user has had the app for a
@@ -111,13 +123,22 @@ class _AppState extends State<App> {
       statsProvider.addSession(session);
     };
 
+    // Now that completions are wired, pick up a session left running (or
+    // finished) when the app was last killed.
+    timerProvider.restore();
+
     // Cloud sync is a premium feature: only push when the user is both
     // signed in (FirestoreService needs a uid) and subscribed.
     bool canSync() =>
         authProvider.isSignedIn && subscriptionProvider.isPremium;
 
-    taskProvider.onTasksChanged = () {
-      if (canSync()) syncProvider.pushAllTasks(taskProvider.tasks);
+    taskProvider.onTaskSaved = (task) {
+      if (canSync()) syncProvider.pushTask(task);
+    };
+    taskProvider.onTaskDeleted = (id, deletedAt) {
+      // A deleted task can't stay linked to the timer.
+      if (timerProvider.activeTaskId == id) timerProvider.setActiveTask(null);
+      if (canSync()) syncProvider.pushTaskDeletion(id, deletedAt);
     };
     statsProvider.onSessionAdded = (session) {
       if (canSync()) syncProvider.pushSession(session);
@@ -192,6 +213,7 @@ class _AppState extends State<App> {
               ? OnboardingScreen(
                   onComplete: () {
                     setState(() => _showOnboarding = false);
+                    _requestNotificationPermission();
                   },
                 )
               : _buildMainScreen())

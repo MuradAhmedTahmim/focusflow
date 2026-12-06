@@ -43,7 +43,7 @@ class TaskTile extends StatelessWidget {
               : Theme.of(context).cardColor,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: isActiveTask ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.3) : Colors.grey.shade200,
+            color: isActiveTask ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.3) : Theme.of(context).colorScheme.outlineVariant,
           ),
         ),
         child: Row(

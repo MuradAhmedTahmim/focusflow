@@ -65,6 +65,44 @@ class LocalStorageService {
     }).toList();
   }
 
+  /// Removes all tasks and sessions from this device (settings are kept).
+  Future<void> clearTasksAndSessions() async {
+    await _tasksBox.clear();
+    await _sessionsBox.clear();
+  }
+
+  // Task tombstones: ids of tasks deleted on this device that the cloud
+  // hasn't been told about yet, with the time of deletion.
+  static const String _tombstonesKey = 'taskTombstones';
+
+  Map<String, DateTime> getTaskTombstones() {
+    final raw = _settingsBox.get(_tombstonesKey) as Map?;
+    if (raw == null) return {};
+    return {
+      for (final e in raw.entries)
+        e.key as String: DateTime.parse(e.value as String),
+    };
+  }
+
+  Future<void> addTaskTombstone(String id, DateTime deletedAt) async {
+    final current = getTaskTombstones()..[id] = deletedAt;
+    await _saveTombstones(current);
+  }
+
+  Future<void> removeTaskTombstones(Iterable<String> ids) async {
+    final current = getTaskTombstones();
+    for (final id in ids) {
+      current.remove(id);
+    }
+    await _saveTombstones(current);
+  }
+
+  Future<void> _saveTombstones(Map<String, DateTime> tombstones) async {
+    await _settingsBox.put(_tombstonesKey, {
+      for (final e in tombstones.entries) e.key: e.value.toIso8601String(),
+    });
+  }
+
   // Settings
   dynamic getSetting(String key, {dynamic defaultValue}) {
     return _settingsBox.get(key, defaultValue: defaultValue);
@@ -72,5 +110,9 @@ class LocalStorageService {
 
   Future<void> saveSetting(String key, dynamic value) async {
     await _settingsBox.put(key, value);
+  }
+
+  Future<void> deleteSetting(String key) async {
+    await _settingsBox.delete(key);
   }
 }

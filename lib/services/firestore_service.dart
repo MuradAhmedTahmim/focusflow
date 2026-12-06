@@ -3,6 +3,14 @@ import 'package:firebase_auth/firebase_auth.dart';
 import '../models/task.dart';
 import '../models/pomodoro_session.dart';
 
+/// What the cloud holds for the signed-in user's tasks: live tasks, plus
+/// tombstones (id -> deletion time) for tasks deleted on some device.
+class CloudTasks {
+  final List<Task> tasks;
+  final Map<String, DateTime> tombstones;
+  const CloudTasks(this.tasks, this.tombstones);
+}
+
 class FirestoreService {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
 
@@ -10,6 +18,9 @@ class FirestoreService {
   static const int _maxBatchWrites = 500;
 
   String? get _userId => FirebaseAuth.instance.currentUser?.uid;
+
+  /// The signed-in user's uid, or null.
+  String? get userId => _userId;
 
   CollectionReference<Map<String, dynamic>> get _tasksCollection {
     return _db.collection('users').doc(_userId).collection('tasks');
@@ -19,30 +30,54 @@ class FirestoreService {
     return _db.collection('users').doc(_userId).collection('sessions');
   }
 
-  Future<void> syncTaskToCloud(Task task) async {
+  static Map<String, dynamic> _tombstone(String id, DateTime deletedAt) => {
+        'id': id,
+        'deleted': true,
+        'deletedAt': deletedAt.toIso8601String(),
+      };
+
+  Future<void> upsertTask(Task task) async {
     if (_userId == null) return;
     await _tasksCollection.doc(task.id).set(task.toJson());
   }
 
-  Future<void> deleteTaskFromCloud(String taskId) async {
+  /// Replaces the task with a tombstone, so other devices learn it was
+  /// deleted instead of uploading their copy again.
+  Future<void> deleteTask(String id, DateTime deletedAt) async {
     if (_userId == null) return;
-    await _tasksCollection.doc(taskId).delete();
+    await _tasksCollection.doc(id).set(_tombstone(id, deletedAt));
   }
 
-  Future<List<Task>> fetchTasksFromCloud() async {
-    if (_userId == null) return [];
+  Future<CloudTasks> fetchTasks() async {
+    if (_userId == null) return const CloudTasks([], {});
     final snapshot = await _tasksCollection.get();
-    return snapshot.docs.map((doc) => Task.fromJson(doc.data())).toList();
+    final tasks = <Task>[];
+    final tombstones = <String, DateTime>{};
+    for (final doc in snapshot.docs) {
+      final data = doc.data();
+      if (data['deleted'] == true) {
+        tombstones[doc.id] = DateTime.parse(data['deletedAt'] as String);
+      } else {
+        tasks.add(Task.fromJson(data));
+      }
+    }
+    return CloudTasks(tasks, tombstones);
   }
 
-  /// Makes the cloud task set match [tasks]: upserts every task and deletes
-  /// cloud tasks that no longer exist locally.
-  Future<void> syncAllTasks(List<Task> tasks) async {
+  /// Writes only the given changes: [tasks] are upserted and [tombstones]
+  /// replace their task documents.
+  Future<void> writeTaskChanges({
+    Iterable<Task> tasks = const [],
+    Map<String, DateTime> tombstones = const {},
+  }) async {
     if (_userId == null) return;
-    await _mirror(
-      _tasksCollection,
-      {for (final t in tasks) t.id: t.toJson()},
-    );
+    final collection = _tasksCollection;
+    await _commit([
+      for (final t in tasks)
+        (b) => b.set(collection.doc(t.id), t.toJson()),
+      for (final e in tombstones.entries)
+        (b) => b.set(collection.doc(e.key), _tombstone(e.key, e.value)),
+    ]);
   }
 
   Future<void> syncSessionToCloud(PomodoroSession session) async {
@@ -58,36 +93,32 @@ class FirestoreService {
         .toList();
   }
 
-  Future<void> syncAllSessions(List<PomodoroSession> sessions) async {
+  /// Uploads [sessions] (sessions never change once recorded, so callers
+  /// pass only the ones the cloud is missing).
+  Future<void> uploadSessions(Iterable<PomodoroSession> sessions) async {
     if (_userId == null) return;
-    await _mirror(
-      _sessionsCollection,
-      {for (final s in sessions) s.id: s.toJson()},
-    );
+    final collection = _sessionsCollection;
+    await _commit([
+      for (final s in sessions)
+        (b) => b.set(collection.doc(s.id), s.toJson()),
+    ]);
   }
 
   /// Permanently deletes all of the signed-in user's cloud data.
   Future<void> deleteAllUserData() async {
     final uid = _userId;
     if (uid == null) return;
-    await _mirror(_tasksCollection, const {});
-    await _mirror(_sessionsCollection, const {});
+    for (final collection in [_tasksCollection, _sessionsCollection]) {
+      final existing = await collection.get();
+      await _commit([
+        for (final doc in existing.docs) (b) => b.delete(doc.reference),
+      ]);
+    }
     await _db.collection('users').doc(uid).delete();
   }
 
-  /// Writes [docs] (id -> data) to [collection] and deletes any other
-  /// documents there, split into batches under Firestore's write limit.
-  Future<void> _mirror(
-    CollectionReference<Map<String, dynamic>> collection,
-    Map<String, Map<String, dynamic>> docs,
-  ) async {
-    final existing = await collection.get();
-    final ops = <void Function(WriteBatch)>[
-      for (final doc in existing.docs)
-        if (!docs.containsKey(doc.id)) (b) => b.delete(doc.reference),
-      for (final entry in docs.entries)
-        (b) => b.set(collection.doc(entry.key), entry.value),
-    ];
+  /// Applies [ops] in batches under Firestore's write limit.
+  Future<void> _commit(List<void Function(WriteBatch)> ops) async {
     for (var i = 0; i < ops.length; i += _maxBatchWrites) {
       final batch = _db.batch();
       for (final op in ops.skip(i).take(_maxBatchWrites)) {

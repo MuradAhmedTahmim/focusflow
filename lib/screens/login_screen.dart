@@ -9,14 +9,13 @@ class LoginScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
     final screenHeight = MediaQuery.of(context).size.height;
+    final colors = Theme.of(context).colorScheme;
 
     return Scaffold(
-      backgroundColor: Colors.white,
       appBar: AppBar(
-        backgroundColor: Colors.white,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.black87),
+          icon: const Icon(Icons.arrow_back),
           onPressed: () => Navigator.of(context).pop(),
         ),
       ),
@@ -52,7 +51,7 @@ class LoginScreen extends StatelessWidget {
                 'Sign in to sync your data across devices\nand unlock premium features.',
                 style: TextStyle(
                   fontSize: screenWidth * 0.038,
-                  color: Colors.grey.shade600,
+                  color: colors.onSurfaceVariant,
                   height: 1.5,
                 ),
                 textAlign: TextAlign.center,
@@ -90,6 +89,7 @@ class LoginScreen extends StatelessWidget {
 
   Widget _buildGoogleButton(
       BuildContext context, AuthProvider auth, double screenWidth) {
+    final colors = Theme.of(context).colorScheme;
     return SizedBox(
       width: double.infinity,
       child: OutlinedButton(
@@ -101,7 +101,7 @@ class LoginScreen extends StatelessWidget {
         },
         style: OutlinedButton.styleFrom(
           padding: EdgeInsets.symmetric(vertical: screenWidth * 0.04),
-          side: BorderSide(color: Colors.grey.shade300),
+          side: BorderSide(color: colors.outlineVariant),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
@@ -116,7 +116,7 @@ class LoginScreen extends StatelessWidget {
               style: TextStyle(
                 fontSize: screenWidth * 0.04,
                 fontWeight: FontWeight.w500,
-                color: Colors.black87,
+                color: colors.onSurface,
               ),
             ),
           ],
