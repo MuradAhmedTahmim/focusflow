@@ -33,7 +33,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.focusflow.focusflow"
+        applicationId = "com.bismillahstudio.focusflow"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode

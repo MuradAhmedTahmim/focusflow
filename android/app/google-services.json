@@ -1,48 +1,114 @@
 {
-    "project_info": {
-        "project_number": "1083792167536",
-        "project_id": "focusflow-c7c0c",
-        "storage_bucket": "focusflow-c7c0c.firebasestorage.app"
-    },
-    "client": [{
-        "client_info": {
-            "mobilesdk_app_id": "1:1083792167536:android:53fab3096dddf0d7305ab5",
-            "android_client_info": {
-                "package_name": "com.focusflow.focusflow"
-            }
+  "project_info": {
+    "project_number": "1083792167536",
+    "project_id": "focusflow-c7c0c",
+    "storage_bucket": "focusflow-c7c0c.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1083792167536:android:c591870428578db4305ab5",
+        "android_client_info": {
+          "package_name": "com.bismillahstudio.focusflow"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "1083792167536-c1rauvrfhgf11nb9p4a0ht0bacauj6c6.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.bismillahstudio.focusflow",
+            "certificate_hash": "0b709f4b054471422a2c36cdbb7112b1bf078d0e"
+          }
         },
-        "oauth_client": [{
-                "client_id": "1083792167536-b1a8gn8gap0ei99p23avno2vp490feet.apps.googleusercontent.com",
-                "client_type": 1,
-                "android_info": {
-                    "package_name": "com.focusflow.focusflow",
-                    "certificate_hash": "f559e6b76248320a627099d25270e5b5da2f1197"
-                }
+        {
+          "client_id": "1083792167536-s9dlv9chvuao252ojvrno1d0tod1b4sn.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.bismillahstudio.focusflow",
+            "certificate_hash": "f559e6b76248320a627099d25270e5b5da2f1197"
+          }
+        },
+        {
+          "client_id": "1083792167536-no8rrq2m0ju2mmnr1qn8me5lq5hh35qk.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA8RvWs_Tsr1dmy382Cxjr9ZDP4vBfJ4w0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1083792167536-no8rrq2m0ju2mmnr1qn8me5lq5hh35qk.apps.googleusercontent.com",
+              "client_type": 3
             },
             {
-                "client_id": "1083792167536-no8rrq2m0ju2mmnr1qn8me5lq5hh35qk.apps.googleusercontent.com",
-                "client_type": 3
+              "client_id": "1083792167536-qrap6qrv4r8cn3q2g5t13tvvig6aei2f.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.focusflow.focusflow"
+              }
             }
-        ],
-        "api_key": [{
-            "current_key": "AIzaSyA8RvWs_Tsr1dmy382Cxjr9ZDP4vBfJ4w0"
-        }],
-        "services": {
-            "appinvite_service": {
-                "other_platform_oauth_client": [{
-                        "client_id": "1083792167536-no8rrq2m0ju2mmnr1qn8me5lq5hh35qk.apps.googleusercontent.com",
-                        "client_type": 3
-                    },
-                    {
-                        "client_id": "1083792167536-qrap6qrv4r8cn3q2g5t13tvvig6aei2f.apps.googleusercontent.com",
-                        "client_type": 2,
-                        "ios_info": {
-                            "bundle_id": "com.focusflow.focusflow"
-                        }
-                    }
-                ]
-            }
+          ]
         }
-    }],
-    "configuration_version": "1"
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1083792167536:android:53fab3096dddf0d7305ab5",
+        "android_client_info": {
+          "package_name": "com.focusflow.focusflow"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "1083792167536-b1a8gn8gap0ei99p23avno2vp490feet.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.focusflow.focusflow",
+            "certificate_hash": "f559e6b76248320a627099d25270e5b5da2f1197"
+          }
+        },
+        {
+          "client_id": "1083792167536-tkqh40j7v8kdiu5nia8u996ani2m29mg.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.focusflow.focusflow",
+            "certificate_hash": "0b709f4b054471422a2c36cdbb7112b1bf078d0e"
+          }
+        },
+        {
+          "client_id": "1083792167536-no8rrq2m0ju2mmnr1qn8me5lq5hh35qk.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA8RvWs_Tsr1dmy382Cxjr9ZDP4vBfJ4w0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1083792167536-no8rrq2m0ju2mmnr1qn8me5lq5hh35qk.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "1083792167536-qrap6qrv4r8cn3q2g5t13tvvig6aei2f.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.focusflow.focusflow"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
 }

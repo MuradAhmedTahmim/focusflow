@@ -51,7 +51,7 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyA8RvWs_Tsr1dmy382Cxjr9ZDP4vBfJ4w0',
-    appId: '1:1083792167536:android:53fab3096dddf0d7305ab5',
+    appId: '1:1083792167536:android:c591870428578db4305ab5',
     messagingSenderId: '1083792167536',
     projectId: 'focusflow-c7c0c',
     storageBucket: 'focusflow-c7c0c.firebasestorage.app',
