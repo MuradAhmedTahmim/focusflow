@@ -23,6 +23,11 @@ class SubscriptionProvider extends ChangeNotifier {
 
   SubscriptionProvider() {
     _checkStatus();
+    SubscriptionService.listenForChanges((premium) {
+      if (premium == _isPremium) return;
+      _isPremium = premium;
+      notifyListeners();
+    });
   }
 
   Future<void> _checkStatus() async {

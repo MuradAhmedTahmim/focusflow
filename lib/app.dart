@@ -186,6 +186,9 @@ class _AppState extends State<App> {
 
     var currentUid = authProvider.user?.uid;
     if (authProvider.user case final user?) {
+      // Already signed in at launch: the listener below won't fire for this
+      // account, so tie RevenueCat to it here (a no-op if it already is).
+      subscriptionProvider.loginUser(user.uid);
       resolveLocalDataOwner(user.uid, user.email);
     }
 

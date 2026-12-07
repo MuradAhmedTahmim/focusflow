@@ -8,7 +8,7 @@ class SubscriptionService {
 
   // RevenueCat public SDK key for Google Play (Project settings > API keys).
   // Public SDK keys are designed to ship inside the app.
-  static const String _googlePlayKey = 'goog_REPLACE_WITH_REVENUECAT_PLAY_KEY';
+  static const String _googlePlayKey = 'goog_CtBShhOlwgsvfactnHjwudYKInv';
 
   static const String _placeholderKey = 'goog_REPLACE_WITH_REVENUECAT_PLAY_KEY';
 
@@ -63,6 +63,14 @@ class SubscriptionService {
   static Future<void> logout() async {
     if (!_configured) return;
     await Purchases.logOut();
+  }
+
+  /// Calls [onChange] with the premium status whenever RevenueCat reports
+  /// new customer info (e.g. a granted entitlement, renewal or expiry).
+  static void listenForChanges(void Function(bool isPremium) onChange) {
+    if (!_configured) return;
+    Purchases.addCustomerInfoUpdateListener(
+        (info) => onChange(_hasPremium(info)));
   }
 
   static Future<bool> isPremium() async {
