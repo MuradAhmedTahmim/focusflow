@@ -102,6 +102,16 @@ class TaskTile extends StatelessWidget {
                   ],
                 ),
               ),
+            // Swipe-to-delete is hard to discover, so finished tasks also
+            // get a visible delete button.
+            if (task.isCompleted)
+              IconButton(
+                onPressed: onDelete,
+                icon: const Icon(Icons.delete_outline, size: 20),
+                color: Colors.grey.shade500,
+                tooltip: 'Delete task',
+                visualDensity: VisualDensity.compact,
+              ),
           ],
         ),
       ),

@@ -110,7 +110,20 @@ class _TasksScreenState extends State<TasksScreen> {
                     ],
                     if (completedTasks.isNotEmpty) ...[
                       const SizedBox(height: 24),
-                      _buildSectionHeader('Completed', completedTasks.length),
+                      _buildSectionHeader(
+                        'Completed',
+                        completedTasks.length,
+                        trailing: TextButton.icon(
+                          onPressed: () => _clearCompleted(
+                              taskProvider, List.of(completedTasks)),
+                          icon: const Icon(Icons.delete_sweep_outlined, size: 18),
+                          label: const Text('Clear all'),
+                          style: TextButton.styleFrom(
+                            foregroundColor: Colors.grey.shade600,
+                            visualDensity: VisualDensity.compact,
+                          ),
+                        ),
+                      ),
                       const SizedBox(height: 8),
                       ...completedTasks.map((task) => TaskTile(
                             task: task,
@@ -178,7 +191,8 @@ class _TasksScreenState extends State<TasksScreen> {
     );
   }
 
-  Widget _buildSectionHeader(String title, int count) {
+  Widget _buildSectionHeader(String title, int count, {Widget? trailing}) {
+    final scheme = Theme.of(context).colorScheme;
     return Row(
       children: [
         Text(
@@ -192,20 +206,64 @@ class _TasksScreenState extends State<TasksScreen> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
           decoration: BoxDecoration(
-            color: Colors.grey.shade200,
+            color: scheme.surfaceContainerHighest,
             borderRadius: BorderRadius.circular(10),
           ),
           child: Text(
             '$count',
             style: TextStyle(
               fontSize: 12,
-              color: Colors.grey.shade600,
+              color: scheme.onSurfaceVariant,
               fontWeight: FontWeight.w500,
             ),
           ),
         ),
+        if (trailing != null) ...[const Spacer(), trailing],
       ],
     );
+  }
+
+  Future<void> _clearCompleted(
+      TaskProvider taskProvider, List<Task> tasks) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Clear completed tasks?'),
+        content: Text(tasks.length == 1
+            ? '1 completed task will be deleted.'
+            : '${tasks.length} completed tasks will be deleted.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Clear'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    for (final task in tasks) {
+      await taskProvider.deleteTask(task.id);
+    }
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(SnackBar(
+      content: Text(tasks.length == 1
+          ? '1 task deleted'
+          : '${tasks.length} tasks deleted'),
+      action: SnackBarAction(
+        label: 'Undo',
+        onPressed: () async {
+          for (final task in tasks) {
+            await taskProvider.restoreTask(task);
+          }
+        },
+      ),
+    ));
   }
 
   void _deleteWithUndo(TaskProvider taskProvider, Task task) {
