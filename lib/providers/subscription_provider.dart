@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:purchases_flutter/purchases_flutter.dart';
+import 'package:purchases_flutter/purchases_flutter.dart' hide PurchaseResult;
 import '../services/subscription_service.dart';
 
 /// Outcome of a purchase or restore attempt, so the UI can show the right

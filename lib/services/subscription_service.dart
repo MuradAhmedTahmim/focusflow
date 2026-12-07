@@ -94,8 +94,8 @@ class SubscriptionService {
     if (!_configured) {
       throw StateError('Purchases not configured — set the RevenueCat API key.');
     }
-    final result = await Purchases.purchasePackage(package);
-    return _hasPremium(result);
+    final result = await Purchases.purchase(PurchaseParams.package(package));
+    return _hasPremium(result.customerInfo);
   }
 
   static Future<bool> restore() async {
