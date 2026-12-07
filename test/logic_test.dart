@@ -3,13 +3,21 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 
-import 'package:focusflow/models/pomodoro_session.dart';
 import 'package:focusflow/models/task.dart';
+import 'package:focusflow/providers/stats_provider.dart';
 import 'package:focusflow/providers/sync_provider.dart';
 import 'package:focusflow/providers/task_provider.dart';
 import 'package:focusflow/providers/timer_provider.dart';
 import 'package:focusflow/services/firestore_service.dart';
 import 'package:focusflow/services/local_storage_service.dart';
+
+/// Stands in for Firestore, which needs a Firebase app; these tests never
+/// reach the cloud.
+class _NoFirestore implements FirestoreService {
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      throw UnimplementedError('${invocation.memberName}');
+}
 
 Task task(String id, {required DateTime updatedAt, String title = 't'}) =>
     Task(id: id, title: title, createdAt: DateTime(2026), updatedAt: updatedAt);
@@ -80,6 +88,73 @@ void main() {
       );
       expect(merge.tasks, isEmpty);
       expect(merge.tombstonesToUpload, {'a': newer});
+    });
+  });
+
+  group('SyncProvider local data owner', () {
+    SyncProvider sync() => SyncProvider(storage, firestore: _NoFirestore());
+
+    test('first account to sign in claims the data without asking', () async {
+      await TaskProvider(storage).addTask('x');
+      final s = sync();
+      expect(s.needsOwnerDecision('a'), isFalse);
+      await s.claimLocalData('a', 'a@example.com');
+      expect(s.ownsLocalData('a'), isTrue);
+    });
+
+    test('another account must decide before it can sync', () async {
+      await TaskProvider(storage).addTask('x');
+      final s = sync();
+      await s.claimLocalData('a', 'a@example.com');
+
+      expect(s.needsOwnerDecision('a'), isFalse);
+      expect(s.needsOwnerDecision('b'), isTrue);
+      expect(s.ownsLocalData('b'), isFalse);
+      expect(s.localDataOwnerEmail, 'a@example.com');
+    });
+
+    test('keep moves the data to the new account, minus its deletions',
+        () async {
+      final tasks = TaskProvider(storage);
+      await tasks.addTask('x');
+      await tasks.addTask('y');
+      final s = sync();
+      await s.claimLocalData('a', 'a@example.com');
+      await tasks.deleteTask(tasks.tasks.first.id); // a's pending deletion
+
+      await s.claimLocalData('b', 'b@example.com');
+      expect(s.ownsLocalData('b'), isTrue);
+      expect(storage.getAllTasks(), hasLength(1));
+      expect(storage.getTaskTombstones(), isEmpty);
+    });
+
+    test('remove clears the data and gives the device to the new account',
+        () async {
+      final tasks = TaskProvider(storage);
+      await tasks.addTask('x');
+      final s = sync();
+      await s.claimLocalData('a', 'a@example.com');
+
+      await s.discardLocalData(
+          'b', 'b@example.com', tasks, StatsProvider(storage));
+      expect(storage.getAllTasks(), isEmpty);
+      expect(tasks.tasks, isEmpty);
+      expect(s.ownsLocalData('b'), isTrue);
+    });
+
+    test('an empty device needs no decision', () async {
+      final s = sync();
+      await s.claimLocalData('a', null);
+      expect(s.needsOwnerDecision('b'), isFalse);
+    });
+
+    test('installs that synced before ownership existed keep their owner',
+        () async {
+      await TaskProvider(storage).addTask('x');
+      await storage.saveSetting('syncedUid', 'a');
+      final s = sync();
+      expect(s.ownsLocalData('a'), isTrue);
+      expect(s.needsOwnerDecision('b'), isTrue);
     });
   });
 

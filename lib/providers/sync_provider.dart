@@ -20,6 +20,13 @@ class SyncProvider extends ChangeNotifier {
   /// clear local data on sign-out so it doesn't leak into another account.
   static const String _syncedUidKey = 'syncedUid';
 
+  /// The account this device's local data belongs to: the last account
+  /// that signed in here, whether or not it ever synced. Signing in with a
+  /// different account asks the user what to do with that data before
+  /// anything is merged (see [needsOwnerDecision]).
+  static const String _ownerUidKey = 'localDataOwnerUid';
+  static const String _ownerEmailKey = 'localDataOwnerEmail';
+
   SyncProvider(this._storage, {FirestoreService? firestore})
       : _firestore = firestore ?? FirestoreService();
 
@@ -33,6 +40,62 @@ class SyncProvider extends ChangeNotifier {
 
   /// The account this device's data was last synced with, if any.
   String? get syncedUid => _storage.getSetting(_syncedUidKey) as String?;
+
+  /// The account that owns this device's local data, if known. Installs from
+  /// before ownership was tracked fall back to the account they synced with.
+  String? get localDataOwnerUid =>
+      _storage.getSetting(_ownerUidKey) as String? ?? syncedUid;
+
+  /// The owning account's email, for telling the user whose data it is.
+  String? get localDataOwnerEmail =>
+      _storage.getSetting(_ownerEmailKey) as String?;
+
+  int get localTaskCount => _storage.getAllTasks().length;
+  int get localSessionCount => _storage.getAllSessions().length;
+
+  /// Whether [uid] may sync this device's data: only once it owns it.
+  bool ownsLocalData(String uid) => localDataOwnerUid == uid;
+
+  /// True when [uid] is signing in but this device holds tasks or sessions
+  /// that belong to a different account. The user must then choose between
+  /// [claimLocalData] (keep them in this account) and [discardLocalData].
+  bool needsOwnerDecision(String uid) {
+    final owner = localDataOwnerUid;
+    if (owner == null || owner == uid) return false;
+    return localTaskCount > 0 || localSessionCount > 0;
+  }
+
+  /// Makes [uid] the owner of this device's data. When ownership moves to a
+  /// new account, the previous account's pending deletions and sync record
+  /// are dropped so nothing of it reaches the new account's cloud.
+  Future<void> claimLocalData(String uid, String? email) async {
+    final previous = localDataOwnerUid;
+    if (previous != null && previous != uid) {
+      await _storage.removeTaskTombstones(
+          _storage.getTaskTombstones().keys.toList());
+      await _storage.deleteSetting(_syncedUidKey);
+    }
+    await _storage.saveSetting(_ownerUidKey, uid);
+    if (email != null) {
+      await _storage.saveSetting(_ownerEmailKey, email);
+    } else {
+      await _storage.deleteSetting(_ownerEmailKey);
+    }
+  }
+
+  /// Removes the previous account's tasks and sessions from this device and
+  /// makes [uid] the owner of the (now empty) local data.
+  Future<void> discardLocalData(
+    String uid,
+    String? email,
+    TaskProvider taskProvider,
+    StatsProvider statsProvider,
+  ) async {
+    await _storage.clearTasksAndSessions();
+    await claimLocalData(uid, email);
+    taskProvider.reload();
+    statsProvider.loadSessions();
+  }
 
   /// Merges local and cloud data, then uploads only what the cloud is
   /// missing so both sides converge.
@@ -48,6 +111,8 @@ class SyncProvider extends ChangeNotifier {
   ) async {
     final uid = _firestore.userId;
     if (uid == null || _isSyncing) return;
+    // Never merge another account's data into this one's cloud.
+    if (!ownsLocalData(uid)) return;
     _isSyncing = true;
     _syncError = null;
     notifyListeners();
@@ -174,14 +239,23 @@ class SyncProvider extends ChangeNotifier {
     await _storage.removeTaskTombstones(
         _storage.getTaskTombstones().keys.toList());
     await _storage.deleteSetting(_syncedUidKey);
+    await _forgetOwner();
     taskProvider.reload();
     statsProvider.loadSessions();
     return true;
   }
 
-  /// Forgets which account this device was synced with (e.g. after the
-  /// account was deleted) without touching local data.
-  Future<void> forgetSyncedAccount() => _storage.deleteSetting(_syncedUidKey);
+  /// Forgets which account this device was synced with and who owns its
+  /// data (e.g. after the account was deleted) without touching local data.
+  Future<void> forgetSyncedAccount() async {
+    await _storage.deleteSetting(_syncedUidKey);
+    await _forgetOwner();
+  }
+
+  Future<void> _forgetOwner() async {
+    await _storage.deleteSetting(_ownerUidKey);
+    await _storage.deleteSetting(_ownerEmailKey);
+  }
 }
 
 class TaskMerge {

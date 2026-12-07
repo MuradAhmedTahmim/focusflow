@@ -30,6 +30,10 @@ class _AppState extends State<App> {
   bool _showOnboarding = false;
   bool _loaded = false;
 
+  // _AppState sits above MaterialApp, so dialogs shown from here need the
+  // navigator's context.
+  final _navigatorKey = GlobalKey<NavigatorState>();
+
   final _screens = const [
     HomeScreen(),
     TasksScreen(),
@@ -128,9 +132,14 @@ class _AppState extends State<App> {
     timerProvider.restore();
 
     // Cloud sync is a premium feature: only push when the user is both
-    // signed in (FirestoreService needs a uid) and subscribed.
-    bool canSync() =>
-        authProvider.isSignedIn && subscriptionProvider.isPremium;
+    // signed in (FirestoreService needs a uid) and subscribed, and the data
+    // on this device belongs to that account.
+    bool canSync() {
+      final user = authProvider.user;
+      return user != null &&
+          subscriptionProvider.isPremium &&
+          syncProvider.ownsLocalData(user.uid);
+    }
 
     taskProvider.onTaskSaved = (task) {
       if (canSync()) syncProvider.pushTask(task);
@@ -158,14 +167,41 @@ class _AppState extends State<App> {
       wasEligible = eligible;
     }
 
+    // Decide who owns this device's data before anything syncs. Data left
+    // by a different account is only kept or removed on the user's say-so.
+    Future<void> resolveLocalDataOwner(String uid, String? email) async {
+      if (syncProvider.needsOwnerDecision(uid)) {
+        final keep = await _askAboutOtherAccountData(syncProvider);
+        // Unanswered, or the account changed meanwhile: decide next time.
+        if (keep == null || authProvider.user?.uid != uid) return;
+        if (!keep) {
+          timerProvider.setActiveTask(null);
+          await syncProvider.discardLocalData(
+              uid, email, taskProvider, statsProvider);
+        }
+      }
+      await syncProvider.claimLocalData(uid, email);
+      maybeSyncOnEligibility();
+    }
+
+    var currentUid = authProvider.user?.uid;
+    if (authProvider.user case final user?) {
+      resolveLocalDataOwner(user.uid, user.email);
+    }
+
     authProvider.addListener(() {
-      // Keep RevenueCat's user identity in step with Firebase auth so
-      // entitlements follow the account across devices.
       final user = authProvider.user;
-      if (user != null) {
-        subscriptionProvider.loginUser(user.uid);
-      } else {
-        subscriptionProvider.logoutUser();
+      // AuthProvider also notifies for loading/error changes.
+      if (user?.uid != currentUid) {
+        currentUid = user?.uid;
+        // Keep RevenueCat's user identity in step with Firebase auth so
+        // entitlements follow the account across devices.
+        if (user != null) {
+          subscriptionProvider.loginUser(user.uid);
+          resolveLocalDataOwner(user.uid, user.email);
+        } else {
+          subscriptionProvider.logoutUser();
+        }
       }
       maybeSyncOnEligibility();
     });
@@ -193,6 +229,49 @@ class _AppState extends State<App> {
     });
   }
 
+  /// Asks whether tasks and sessions left on this device by another account
+  /// should be kept in the account now signing in. Returns null if the
+  /// question couldn't be shown.
+  Future<bool?> _askAboutOtherAccountData(SyncProvider sync) async {
+    final navContext = _navigatorKey.currentContext;
+    if (navContext == null) return null;
+
+    final tasks = sync.localTaskCount;
+    final sessions = sync.localSessionCount;
+    final parts = [
+      if (tasks > 0) '$tasks ${tasks == 1 ? 'task' : 'tasks'}',
+      if (sessions > 0)
+        '$sessions focus ${sessions == 1 ? 'session' : 'sessions'}',
+    ];
+    final from = sync.localDataOwnerEmail ?? 'another account';
+
+    return showDialog<bool>(
+      context: navContext,
+      barrierDismissible: false,
+      builder: (dialogContext) => PopScope(
+        canPop: false,
+        child: AlertDialog(
+          title: const Text('Data from another account'),
+          content: Text(
+            'This device has ${parts.join(' and ')} from $from.\n\n'
+            'Keep them in the account you just signed in with, or remove them '
+            'from this device?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Remove'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Keep'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final settings = context.watch<SettingsProvider>();
@@ -203,6 +282,7 @@ class _AppState extends State<App> {
     final seed = isPremium ? settings.accentColor : AppTheme.primaryColor;
 
     return MaterialApp(
+      navigatorKey: _navigatorKey,
       title: 'FocusFlow',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme(seed),
