@@ -65,6 +65,11 @@ class LoginScreen extends StatelessWidget {
                   return Column(
                     children: [
                       _buildGoogleButton(context, auth, screenWidth),
+                      SizedBox(height: screenHeight * 0.01),
+                      TextButton(
+                        onPressed: () => _showEmailSignIn(context, auth),
+                        child: const Text('Sign in with email'),
+                      ),
                       if (auth.error != null) ...[
                         SizedBox(height: screenHeight * 0.02),
                         Text(
@@ -85,6 +90,17 @@ class LoginScreen extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _showEmailSignIn(BuildContext context, AuthProvider auth) async {
+    auth.clearError();
+    final credentials = await showDialog<(String, String)>(
+      context: context,
+      builder: (_) => const _EmailSignInDialog(),
+    );
+    if (credentials == null) return;
+    final success = await auth.signInWithEmail(credentials.$1, credentials.$2);
+    if (success && context.mounted) Navigator.of(context).pop();
   }
 
   Widget _buildGoogleButton(
@@ -122,6 +138,84 @@ class LoginScreen extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Email/password sign-in for existing accounts (there is no sign-up).
+/// Returns the entered (email, password), or null if cancelled.
+class _EmailSignInDialog extends StatefulWidget {
+  const _EmailSignInDialog();
+
+  @override
+  State<_EmailSignInDialog> createState() => _EmailSignInDialogState();
+}
+
+class _EmailSignInDialogState extends State<_EmailSignInDialog> {
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  bool _obscure = true;
+
+  @override
+  void dispose() {
+    _email.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  bool get _canSubmit =>
+      _email.text.trim().isNotEmpty && _password.text.isNotEmpty;
+
+  void _submit() {
+    if (!_canSubmit) return;
+    Navigator.pop(context, (_email.text.trim(), _password.text));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Sign in with email'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            controller: _email,
+            autofocus: true,
+            keyboardType: TextInputType.emailAddress,
+            autofillHints: const [AutofillHints.email],
+            textInputAction: TextInputAction.next,
+            decoration: const InputDecoration(labelText: 'Email'),
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _password,
+            obscureText: _obscure,
+            autofillHints: const [AutofillHints.password],
+            textInputAction: TextInputAction.done,
+            decoration: InputDecoration(
+              labelText: 'Password',
+              suffixIcon: IconButton(
+                icon: Icon(_obscure ? Icons.visibility : Icons.visibility_off),
+                tooltip: _obscure ? 'Show password' : 'Hide password',
+                onPressed: () => setState(() => _obscure = !_obscure),
+              ),
+            ),
+            onChanged: (_) => setState(() {}),
+            onSubmitted: (_) => _submit(),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: _canSubmit ? _submit : null,
+          child: const Text('Sign in'),
+        ),
+      ],
     );
   }
 }

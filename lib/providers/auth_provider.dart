@@ -44,6 +44,38 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
+  Future<bool> signInWithEmail(String email, String password) async {
+    _isLoading = true;
+    _error = null;
+    notifyListeners();
+
+    try {
+      final user = await _authService.signInWithEmail(email, password);
+      return user != null;
+    } on FirebaseAuthException catch (e) {
+      debugPrint('Email Sign-In Error: ${e.code}');
+      _error = switch (e.code) {
+        'invalid-credential' ||
+        'wrong-password' ||
+        'user-not-found' ||
+        'invalid-email' =>
+          'Email or password is incorrect.',
+        'too-many-requests' => 'Too many attempts. Please try again later.',
+        'network-request-failed' =>
+          'Sign-in failed. Check your connection and try again.',
+        _ => 'Sign-in failed. Please try again.',
+      };
+      return false;
+    } catch (e) {
+      debugPrint('Email Sign-In Error: $e');
+      _error = 'Sign-in failed. Please try again.';
+      return false;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
   void clearError() {
     _error = null;
     notifyListeners();
@@ -65,6 +97,12 @@ class AuthProvider extends ChangeNotifier {
       await FirestoreService().deleteAllUserData();
       await _authService.deleteAccount();
       return null;
+    } on FirebaseAuthException catch (e) {
+      debugPrint('Account deletion error: ${e.code}');
+      if (e.code == 'requires-recent-login') {
+        return 'Please sign out, sign in again, then retry.';
+      }
+      return "Couldn't delete your account. Please try again.";
     } catch (e) {
       debugPrint('Account deletion error: $e');
       return "Couldn't delete your account. Please try again.";
